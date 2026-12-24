@@ -1,0 +1,99 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Test
+        env:
+          CGO_ENABLED: "0"
+        run: go test ./...
+
+      - name: Build release assets
+        shell: bash
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          set -euo pipefail
+
+          version="${GITHUB_REF_NAME//\//-}"
+          mkdir -p dist/windows
+
+          GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
+            -o dist/netedgemanager_linux_amd64 ./cmd/netedgemanager
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
+            -o dist/windows/netedgemanager_windows_amd64.exe ./cmd/netedgemanager
+
+          tar -C dist -czf "dist/netedgemanager_${version}_linux_amd64.tar.gz" \
+            netedgemanager_linux_amd64
+          (
+            cd dist/windows
+            python3 -m zipfile -c \
+              "../netedgemanager_${version}_windows_amd64.zip" \
+              netedgemanager_windows_amd64.exe
+          )
+
+          rm -rf dist/windows dist/netedgemanager_linux_amd64
+          (
+            cd dist
+            sha256sum \
+              "netedgemanager_${version}_linux_amd64.tar.gz" \
+              "netedgemanager_${version}_windows_amd64.zip" > checksums.txt
+          )
+
+      - name: Upload release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-assets
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/checksums.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+          path: release
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" --repo "$GH_REPO" --clobber release/*
+          else
+            gh release create "$TAG" --repo "$GH_REPO" \
+              --title "NetEdgeManager $TAG" --generate-notes release/*
+          fi

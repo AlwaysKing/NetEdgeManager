@@ -1,0 +1,19 @@
+{
+  "admin_port": 9090,
+  "rules": [
+    {
+      "id": 1,
+      "name": "SSH",
+      "mappings": [
+        {
+          "local_port": 2222,
+          "target_host": "192.168.1.10",
+          "target_port": 22
+        }
+      ],
+      "disabled": false,
+      "protection_rule_ids": []
+    }
+  ],
+  "protection_rules": []
+}

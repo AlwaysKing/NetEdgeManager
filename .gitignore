@@ -1,0 +1,12 @@
+/bin/
+/nettransfer
+/geoip.mmdb
+/.geoip.mmdb.tmp-*
+/certificates.json
+/acme/
+/certs/
+.DS_Store
+/config.json
+/config.json.bak
+/config.db*
+/output/

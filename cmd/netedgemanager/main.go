@@ -12,13 +12,13 @@ import (
 	"syscall"
 	"time"
 
-	"nettransfer/internal/admin"
-	"nettransfer/internal/authgate"
-	"nettransfer/internal/certmanager"
-	"nettransfer/internal/ddns"
-	"nettransfer/internal/forward"
-	"nettransfer/internal/geoip"
-	"nettransfer/internal/reverseproxy"
+	"netedgemanager/internal/admin"
+	"netedgemanager/internal/authgate"
+	"netedgemanager/internal/certmanager"
+	"netedgemanager/internal/ddns"
+	"netedgemanager/internal/forward"
+	"netedgemanager/internal/geoip"
+	"netedgemanager/internal/reverseproxy"
 )
 
 const shutdownTimeout = 5 * time.Second

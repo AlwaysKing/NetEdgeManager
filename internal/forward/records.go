@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"nettransfer/internal/geoip"
+	"netedgemanager/internal/geoip"
 )
 
 const (
@@ -59,11 +59,19 @@ func normalizedRecordKind(kind string) string {
 	return kind
 }
 
+func normalizedRecordProtocol(protocol string) string {
+	if strings.EqualFold(strings.TrimSpace(protocol), protocolUDP) {
+		return protocolUDP
+	}
+	return protocolTCP
+}
+
 // ForwardRecord 描述一次流量转发连接或反向代理请求的处理结果。
 type ForwardRecord struct {
 	ID                 uint64    `json:"id"`
 	StartedAt          time.Time `json:"started_at"`
 	Kind               string    `json:"kind"`
+	Protocol           string    `json:"protocol,omitempty"`
 	RuleID             int       `json:"rule_id"`
 	RuleName           string    `json:"rule_name"`
 	LocalPort          int       `json:"local_port"`
@@ -168,11 +176,13 @@ func (store *recordStore) add(record ForwardRecord) (uint64, error) {
 		record.StartedAt = time.Now()
 	}
 	record.Kind = normalizedRecordKind(record.Kind)
+	record.Protocol = normalizedRecordProtocol(record.Protocol)
 	if store.database != nil {
 		result, err := store.database.sqlDB.Exec(
-			`INSERT INTO forward_records (started_at, kind, rule_id, rule_name, local_port, client, target, upload, download, duration_ms, result, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO forward_records (started_at, kind, protocol, rule_id, rule_name, local_port, client, target, upload, download, duration_ms, result, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			record.StartedAt.UnixMilli(),
 			record.Kind,
+			record.Protocol,
 			record.RuleID,
 			record.RuleName,
 			record.LocalPort,
@@ -276,7 +286,7 @@ func (store *recordStore) upsertBatch(records []ForwardRecord) error {
 		}
 		defer transaction.Rollback()
 		statement, err := transaction.Prepare(
-			`INSERT INTO forward_records (id, started_at, kind, rule_id, rule_name, local_port, client, target, upload, download, duration_ms, result, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET started_at = excluded.started_at, kind = excluded.kind, rule_id = excluded.rule_id, rule_name = excluded.rule_name, local_port = excluded.local_port, client = excluded.client, target = excluded.target, upload = excluded.upload, download = excluded.download, duration_ms = excluded.duration_ms, result = excluded.result, detail = excluded.detail`,
+			`INSERT INTO forward_records (id, started_at, kind, protocol, rule_id, rule_name, local_port, client, target, upload, download, duration_ms, result, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET started_at = excluded.started_at, kind = excluded.kind, protocol = excluded.protocol, rule_id = excluded.rule_id, rule_name = excluded.rule_name, local_port = excluded.local_port, client = excluded.client, target = excluded.target, upload = excluded.upload, download = excluded.download, duration_ms = excluded.duration_ms, result = excluded.result, detail = excluded.detail`,
 		)
 		if err != nil {
 			return fmt.Errorf("准备转发记录写入失败: %w", err)
@@ -286,10 +296,12 @@ func (store *recordStore) upsertBatch(records []ForwardRecord) error {
 				record.StartedAt = time.Now()
 			}
 			record.Kind = normalizedRecordKind(record.Kind)
+			record.Protocol = normalizedRecordProtocol(record.Protocol)
 			if _, err := statement.Exec(
 				int64(record.ID),
 				record.StartedAt.UnixMilli(),
 				record.Kind,
+				record.Protocol,
 				record.RuleID,
 				record.RuleName,
 				record.LocalPort,
@@ -321,6 +333,7 @@ func (store *recordStore) upsertBatch(records []ForwardRecord) error {
 			store.nextID++
 			record.ID = store.nextID
 		}
+		record.Protocol = normalizedRecordProtocol(record.Protocol)
 		if record.ID > store.nextID {
 			store.nextID = record.ID
 		}
@@ -399,7 +412,7 @@ func (store *recordStore) queryDatabase(query ForwardRecordQuery) (ForwardRecord
 
 	queryArgs := append(append([]any(nil), args...), query.PageSize, offset)
 	rows, err := store.database.sqlDB.Query(
-		`SELECT id, started_at, kind, rule_id, rule_name, local_port, client, target, upload, download, duration_ms, result, detail FROM forward_records `+whereClause+` ORDER BY started_at DESC, id DESC LIMIT ? OFFSET ?`,
+		`SELECT id, started_at, kind, protocol, rule_id, rule_name, local_port, client, target, upload, download, duration_ms, result, detail FROM forward_records `+whereClause+` ORDER BY started_at DESC, id DESC LIMIT ? OFFSET ?`,
 		queryArgs...,
 	)
 	if err != nil {
@@ -411,11 +424,12 @@ func (store *recordStore) queryDatabase(query ForwardRecordQuery) (ForwardRecord
 	for rows.Next() {
 		var record ForwardRecord
 		var startedAt int64
-		if err := rows.Scan(&record.ID, &startedAt, &record.Kind, &record.RuleID, &record.RuleName, &record.LocalPort, &record.Client, &record.Target, &record.Upload, &record.Download, &record.DurationMS, &record.Result, &record.Detail); err != nil {
+		if err := rows.Scan(&record.ID, &startedAt, &record.Kind, &record.Protocol, &record.RuleID, &record.RuleName, &record.LocalPort, &record.Client, &record.Target, &record.Upload, &record.Download, &record.DurationMS, &record.Result, &record.Detail); err != nil {
 			return ForwardRecordPage{}, fmt.Errorf("读取转发记录失败: %w", err)
 		}
 		record.StartedAt = time.UnixMilli(startedAt)
 		record.Kind = normalizedRecordKind(record.Kind)
+		record.Protocol = normalizedRecordProtocol(record.Protocol)
 		records = append(records, record)
 	}
 	if err := rows.Err(); err != nil {
@@ -556,8 +570,9 @@ func buildRecordWhere(query ForwardRecordQuery) (string, []any) {
 			`LOWER(detail) LIKE ? ESCAPE '\'`,
 			`LOWER(result) LIKE ? ESCAPE '\'`,
 			`LOWER(kind) LIKE ? ESCAPE '\'`,
+			`LOWER(protocol) LIKE ? ESCAPE '\'`,
 		}
-		for range 8 {
+		for range 9 {
 			args = append(args, like)
 		}
 		for code, label := range recordResultLabels {
@@ -615,6 +630,7 @@ func buildRecordWhere(query ForwardRecordQuery) (string, []any) {
 
 func matchesRecordQuery(record ForwardRecord, query ForwardRecordQuery) bool {
 	record.Kind = normalizedRecordKind(record.Kind)
+	record.Protocol = normalizedRecordProtocol(record.Protocol)
 	if result := strings.TrimSpace(query.Result); result != "" && record.Result != result {
 		return false
 	}
@@ -651,6 +667,7 @@ func matchesRecordQuery(record ForwardRecord, query ForwardRecordQuery) bool {
 	values := []string{
 		record.Kind,
 		recordKindLabels[record.Kind],
+		record.Protocol,
 		record.RuleName,
 		strconv.Itoa(record.RuleID),
 		strconv.Itoa(record.LocalPort),

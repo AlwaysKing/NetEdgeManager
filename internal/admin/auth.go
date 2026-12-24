@@ -16,11 +16,11 @@ import (
 	"sync"
 	"time"
 
-	"nettransfer/internal/forward"
+	"netedgemanager/internal/forward"
 )
 
 const (
-	sessionCookieName = "nettransfer_session"
+	sessionCookieName = "netedgemanager_session"
 	sessionTTL        = 12 * time.Hour
 )
 

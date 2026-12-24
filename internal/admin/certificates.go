@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"nettransfer/internal/certmanager"
+	"netedgemanager/internal/certmanager"
 )
 
 func (server *Server) handleCertificates(writer http.ResponseWriter, request *http.Request) {

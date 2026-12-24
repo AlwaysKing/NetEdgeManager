@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"nettransfer/internal/geoip"
+	"netedgemanager/internal/geoip"
 )
 
 type fakeGeoLocator map[string]geoip.Location

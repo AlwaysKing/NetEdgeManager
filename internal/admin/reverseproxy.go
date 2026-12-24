@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"nettransfer/internal/forward"
-	"nettransfer/internal/reverseproxy"
+	"netedgemanager/internal/forward"
+	"netedgemanager/internal/reverseproxy"
 )
 
 func (server *Server) handleReverseProxies(writer http.ResponseWriter, request *http.Request) {
@@ -298,6 +298,9 @@ func forwardedRulePorts(rule forward.Rule) []int {
 	}
 	ports := make([]int, 0)
 	for _, mapping := range rule.Mappings {
+		if strings.EqualFold(strings.TrimSpace(mapping.Protocol), "udp") {
+			continue
+		}
 		end := mapping.LocalPortEnd
 		if end == 0 {
 			end = mapping.LocalPort

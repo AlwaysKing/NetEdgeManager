@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"nettransfer/internal/ddns"
-	"nettransfer/internal/forward"
-	"nettransfer/internal/reverseproxy"
+	"netedgemanager/internal/ddns"
+	"netedgemanager/internal/forward"
+	"netedgemanager/internal/reverseproxy"
 )
 
 func testAdminLogger() *slog.Logger {

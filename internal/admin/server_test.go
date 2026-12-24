@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"nettransfer/internal/forward"
-	"nettransfer/internal/geoip"
+	"netedgemanager/internal/forward"
+	"netedgemanager/internal/geoip"
 )
 
 func openTestDatabase(t *testing.T, path string) *forward.Database {
@@ -78,7 +78,7 @@ func TestServerManagesRulesAndPersistsConfiguration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if indexResponse.StatusCode != http.StatusOK || !bytes.Contains(indexBody, []byte("NetTransfer 端口转发")) {
+	if indexResponse.StatusCode != http.StatusOK || !bytes.Contains(indexBody, []byte("网络边界管理")) {
 		t.Fatalf("管理页面状态 = %d, body = %q", indexResponse.StatusCode, indexBody)
 	}
 

@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"nettransfer/internal/ddns"
-	"nettransfer/internal/reverseproxy"
+	"netedgemanager/internal/ddns"
+	"netedgemanager/internal/reverseproxy"
 )
 
 type managedDDNSDomain struct {

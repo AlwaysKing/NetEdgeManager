@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"nettransfer/internal/authgate"
+	"netedgemanager/internal/authgate"
 )
 
 type accessAuthSnapshot struct {

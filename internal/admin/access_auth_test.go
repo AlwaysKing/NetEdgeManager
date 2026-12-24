@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"nettransfer/internal/authgate"
-	"nettransfer/internal/forward"
+	"netedgemanager/internal/authgate"
+	"netedgemanager/internal/forward"
 )
 
 func requestAccessAuth(

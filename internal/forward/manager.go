@@ -9,11 +9,12 @@ import (
 	"net"
 	"reflect"
 	"sort"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"nettransfer/internal/geoip"
+	"netedgemanager/internal/geoip"
 )
 
 const (
@@ -21,7 +22,12 @@ const (
 	acceptRetryDelay      = 100 * time.Millisecond
 	recordRetentionPeriod = time.Hour
 	listenNetwork         = "tcp4"
+	udpListenNetwork      = "udp4"
+	udpDialNetwork        = "udp"
 	publicListenHost      = "0.0.0.0"
+
+	defaultUDPSessionIdleTimeout = 60 * time.Second
+	defaultMaxUDPSessionsPerRule = 512
 )
 
 // Manager 管理所有可动态增删、修改和启停的流量转发。
@@ -42,6 +48,8 @@ type Manager struct {
 	blacklist         *dynamicBlacklistStore
 	reverseLimitersMu sync.Mutex
 	reverseLimiters   map[string]*attemptLimiter
+	udpIdleTimeout    time.Duration
+	maxUDPSessions    int
 
 	protection      atomic.Pointer[compiledProtection]
 	protectionRules []ProtectionRule
@@ -77,6 +85,8 @@ func NewManager(logger *slog.Logger) *Manager {
 		managementLimiter: newAttemptLimiter(),
 		blacklist:         newDynamicBlacklistStore(),
 		reverseLimiters:   make(map[string]*attemptLimiter),
+		udpIdleTimeout:    defaultUDPSessionIdleTimeout,
+		maxUDPSessions:    defaultMaxUDPSessionsPerRule,
 	}
 }
 
@@ -349,6 +359,8 @@ func (manager *Manager) resolveRuleLocked(identifier int) (int, *managedRule, bo
 	if managed, exists := manager.rules[identifier]; exists {
 		return identifier, managed, true
 	}
+	var matchedID int
+	var matched *managedRule
 	for id, managed := range manager.rules {
 		for _, mapping := range managed.rule.Mappings {
 			end := mapping.LocalPortEnd
@@ -356,9 +368,16 @@ func (manager *Manager) resolveRuleLocked(identifier int) (int, *managedRule, bo
 				end = mapping.LocalPort
 			}
 			if identifier >= mapping.LocalPort && identifier <= end {
-				return id, managed, true
+				if matchedID == 0 || id < matchedID {
+					matchedID = id
+					matched = managed
+				}
+				break
 			}
 		}
+	}
+	if matchedID > 0 {
+		return matchedID, matched, true
 	}
 	return 0, nil, false
 }
@@ -368,18 +387,20 @@ func (manager *Manager) validateRulePortConflictsLocked(rule Rule, ignoreRuleID 
 		ruleID   int
 		ruleName string
 	}
-	usedPorts := make(map[int]owner)
+	usedPorts := make(map[protocolPort]owner)
 	for id, managed := range manager.rules {
 		if id == ignoreRuleID {
 			continue
 		}
 		for _, endpoint := range expandRuleEndpoints(managed.rule) {
-			usedPorts[endpoint.LocalPort] = owner{ruleID: id, ruleName: managed.rule.Name}
+			key := protocolPort{protocol: endpoint.Protocol, port: endpoint.LocalPort}
+			usedPorts[key] = owner{ruleID: id, ruleName: managed.rule.Name}
 		}
 	}
 	for _, endpoint := range expandRuleEndpoints(rule) {
-		if existing, exists := usedPorts[endpoint.LocalPort]; exists {
-			return fmt.Errorf("本地端口 %d 已被流量转发 %q（ID %d）使用", endpoint.LocalPort, existing.ruleName, existing.ruleID)
+		key := protocolPort{protocol: endpoint.Protocol, port: endpoint.LocalPort}
+		if existing, exists := usedPorts[key]; exists {
+			return fmt.Errorf("本地端口 %d（%s）已被流量转发 %q（ID %d）使用", endpoint.LocalPort, strings.ToUpper(endpoint.Protocol), existing.ruleName, existing.ruleID)
 		}
 	}
 	return nil
@@ -403,6 +424,7 @@ func (manager *Manager) startRuleRunners(parent context.Context, rule Rule) ([]*
 			ID:   rule.ID,
 			Name: rule.Name,
 			Mappings: []RuleMapping{{
+				Protocol:   endpoint.Protocol,
 				LocalPort:  endpoint.LocalPort,
 				TargetHost: endpoint.TargetHost,
 				TargetPort: endpoint.TargetPort,
@@ -737,26 +759,36 @@ type ruleRunner struct {
 	logger        *slog.Logger
 	dialer        *net.Dialer
 	rule          Rule
+	protocol      string
 	listenPort    int
 	targetAddress string
 
-	ctx      context.Context
-	cancel   context.CancelFunc
-	listener net.Listener
+	ctx        context.Context
+	cancel     context.CancelFunc
+	listener   net.Listener
+	packetConn net.PacketConn
 
 	serveWG sync.WaitGroup
 	connWG  sync.WaitGroup
 
 	connMu          sync.Mutex
-	connections     map[net.Conn]struct{}
+	connections     map[io.Closer]struct{}
 	connectionsDone bool
+
+	udpMu       sync.Mutex
+	udpSessions map[string]*udpSession
+	udpBlocked  map[string]time.Time
 }
 
 func newRuleRunner(manager *Manager, rule Rule) *ruleRunner {
 	listenPort := rule.LocalPort
 	targetAddress := ""
+	protocol := protocolTCP
 	if len(rule.Mappings) > 0 {
 		mapping := rule.Mappings[0]
+		if normalized, err := normalizeProtocol(mapping.Protocol); err == nil && normalized != protocolAll {
+			protocol = normalized
+		}
 		listenPort = mapping.LocalPort
 		targetAddress = mapping.targetAddress()
 	}
@@ -765,13 +797,23 @@ func newRuleRunner(manager *Manager, rule Rule) *ruleRunner {
 		logger:        manager.logger,
 		dialer:        manager.dialer,
 		rule:          rule,
+		protocol:      protocol,
 		listenPort:    listenPort,
 		targetAddress: targetAddress,
-		connections:   make(map[net.Conn]struct{}),
+		connections:   make(map[io.Closer]struct{}),
+		udpSessions:   make(map[string]*udpSession),
+		udpBlocked:    make(map[string]time.Time),
 	}
 }
 
 func (runner *ruleRunner) start(parent context.Context) error {
+	if runner.protocol == protocolUDP {
+		return runner.startUDP(parent)
+	}
+	return runner.startTCP(parent)
+}
+
+func (runner *ruleRunner) startTCP(parent context.Context) error {
 	address := listenAddress(runner.listenPort)
 	listener, err := net.Listen(listenNetwork, address)
 	if err != nil {
@@ -781,8 +823,8 @@ func (runner *ruleRunner) start(parent context.Context) error {
 	runner.ctx, runner.cancel = context.WithCancel(parent)
 	runner.listener = listener
 	runner.serveWG.Add(1)
-	go runner.serve()
-	runner.logger.Info("流量转发已启动", "rule", runner.rule.Name, "listen", address, "target", runner.targetAddress)
+	go runner.serveTCP()
+	runner.logger.Info("流量转发已启动", "rule", runner.rule.Name, "protocol", strings.ToUpper(runner.protocol), "listen", address, "target", runner.targetAddress)
 	return nil
 }
 
@@ -796,6 +838,11 @@ func (runner *ruleRunner) stop() error {
 			closeErrors = append(closeErrors, err)
 		}
 	}
+	if runner.packetConn != nil {
+		if err := runner.packetConn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+			closeErrors = append(closeErrors, err)
+		}
+	}
 
 	runner.serveWG.Wait()
 	runner.connMu.Lock()
@@ -805,10 +852,14 @@ func (runner *ruleRunner) stop() error {
 	}
 	runner.connMu.Unlock()
 	runner.connWG.Wait()
+	runner.udpMu.Lock()
+	clear(runner.udpSessions)
+	clear(runner.udpBlocked)
+	runner.udpMu.Unlock()
 	return errors.Join(closeErrors...)
 }
 
-func (runner *ruleRunner) serve() {
+func (runner *ruleRunner) serveTCP() {
 	defer runner.serveWG.Done()
 
 	for {
@@ -833,6 +884,7 @@ func (runner *ruleRunner) serve() {
 			client.Close()
 			runner.manager.logs.AddCompleted(ForwardRecord{
 				StartedAt: startedAt,
+				Protocol:  protocolTCP,
 				RuleID:    runner.rule.ID,
 				RuleName:  runner.rule.Name,
 				LocalPort: runner.listenPort,
@@ -861,6 +913,7 @@ func (runner *ruleRunner) handleConnection(client net.Conn, startedAt time.Time,
 
 	record := ForwardRecord{
 		StartedAt: startedAt,
+		Protocol:  protocolTCP,
 		RuleID:    runner.rule.ID,
 		RuleName:  runner.rule.Name,
 		LocalPort: runner.listenPort,
@@ -906,7 +959,7 @@ func (runner *ruleRunner) handleConnection(client net.Conn, startedAt time.Time,
 	finishRecord(RecordResultSuccess, "")
 }
 
-func (runner *ruleRunner) trackConnection(connection net.Conn) bool {
+func (runner *ruleRunner) trackConnection(connection io.Closer) bool {
 	runner.connMu.Lock()
 	defer runner.connMu.Unlock()
 	if runner.connectionsDone {
@@ -916,7 +969,7 @@ func (runner *ruleRunner) trackConnection(connection net.Conn) bool {
 	return true
 }
 
-func (runner *ruleRunner) untrackConnection(connection net.Conn) {
+func (runner *ruleRunner) untrackConnection(connection io.Closer) {
 	runner.connMu.Lock()
 	delete(runner.connections, connection)
 	runner.connMu.Unlock()

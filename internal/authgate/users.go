@@ -11,7 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"nettransfer/internal/forward"
+	"netedgemanager/internal/forward"
 )
 
 const (

@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"nettransfer/internal/dnsprovider"
+	"netedgemanager/internal/dnsprovider"
 )
 
 const defaultRecordTTL = 600

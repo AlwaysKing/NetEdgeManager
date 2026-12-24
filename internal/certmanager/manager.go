@@ -931,7 +931,7 @@ func (manager *Manager) prepareACMEDNSStorage(certificate Certificate) (string, 
 			storageAccounts[baseDomain] = account
 		}
 	}
-	temp, err := os.CreateTemp("", "nettransfer-acmedns-*.json")
+	temp, err := os.CreateTemp("", "netedgemanager-acmedns-*.json")
 	if err != nil {
 		return "", fmt.Errorf("创建 acme-dns 临时文件失败: %w", err)
 	}
@@ -1007,7 +1007,7 @@ func (manager *Manager) newACMEClient(ctx context.Context, email string, caURL s
 func newLegoClient(user *acmeUser, caURL string) (*lego.Client, error) {
 	config := lego.NewConfig(user)
 	config.CADirURL = caURL
-	config.UserAgent = "NetTransfer"
+	config.UserAgent = "NetEdgeManager"
 	config.Certificate.KeyType = certcrypto.RSA2048
 	client, err := lego.NewClient(config)
 	if err != nil {

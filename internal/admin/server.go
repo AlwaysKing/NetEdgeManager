@@ -16,13 +16,13 @@ import (
 	"sync"
 	"time"
 
-	"nettransfer/internal/authgate"
-	"nettransfer/internal/certmanager"
-	"nettransfer/internal/ddns"
-	"nettransfer/internal/dnsprovider"
-	"nettransfer/internal/forward"
-	"nettransfer/internal/geoip"
-	"nettransfer/internal/reverseproxy"
+	"netedgemanager/internal/authgate"
+	"netedgemanager/internal/certmanager"
+	"netedgemanager/internal/ddns"
+	"netedgemanager/internal/dnsprovider"
+	"netedgemanager/internal/forward"
+	"netedgemanager/internal/geoip"
+	"netedgemanager/internal/reverseproxy"
 )
 
 const maxRequestBodySize = 1 << 20

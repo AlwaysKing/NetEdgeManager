@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"nettransfer/internal/certmanager"
-	"nettransfer/internal/forward"
+	"netedgemanager/internal/certmanager"
+	"netedgemanager/internal/forward"
 )
 
 type fakeCertificateManager struct {

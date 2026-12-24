@@ -8,7 +8,7 @@ import (
 	"net/http/httputil"
 	"time"
 
-	"nettransfer/internal/forward"
+	"netedgemanager/internal/forward"
 )
 
 const (

@@ -128,6 +128,77 @@ func TestLoadConfigMultiMappingAndRange(t *testing.T) {
 	}
 }
 
+func TestLoadConfigAllowsTCPAndUDPOnSamePort(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	content := `{
+		"admin_port": 9090,
+		"rules": [
+			{
+				"name": "same-port",
+				"mappings": [
+					{"protocol": "tcp", "local_port": 5353, "target_host": "127.0.0.1", "target_port": 5353},
+					{"protocol": "udp", "local_port": 5353, "target_host": "127.0.0.1", "target_port": 5354}
+				]
+			},
+			{
+				"name": "all-protocols",
+				"mappings": [
+					{"protocol": "all", "local_port": 5355, "target_host": "127.0.0.1", "target_port": 5355}
+				]
+			}
+		]
+	}`
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	config, err := LoadConfig(path)
+	if err != nil {
+		t.Fatalf("LoadConfig() error = %v", err)
+	}
+	if got := config.Rules[0].Mappings[0].Protocol; got != protocolTCP {
+		t.Fatalf("TCP mapping protocol = %q, want tcp", got)
+	}
+	if got := config.Rules[0].Mappings[1].Protocol; got != protocolUDP {
+		t.Fatalf("UDP mapping protocol = %q, want udp", got)
+	}
+	if got := config.Rules[1].Mappings[0].Protocol; got != protocolAll {
+		t.Fatalf("all mapping protocol = %q, want all", got)
+	}
+	endpoints := expandRuleEndpoints(config.Rules[1])
+	if len(endpoints) != 2 || endpoints[0].Protocol != protocolTCP || endpoints[1].Protocol != protocolUDP {
+		t.Fatalf("all mapping endpoints = %#v, want TCP + UDP", endpoints)
+	}
+}
+
+func TestLoadConfigAllowsUDPOnAdminPort(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	content := `{
+		"admin_port": 9090,
+		"rules": [{
+			"name": "udp-admin-port",
+			"mappings": [
+				{"protocol": "udp", "local_port": 9090, "target_host": "127.0.0.1", "target_port": 5353}
+			]
+		}]
+	}`
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	config, err := LoadConfig(path)
+	if err != nil {
+		t.Fatalf("LoadConfig() error = %v", err)
+	}
+	rule := config.Rules[0]
+	if RuleUsesPort(rule, 9090) {
+		t.Fatal("RuleUsesPort() 应只检查 TCP 映射")
+	}
+	if !RuleUsesProtocolPort(rule, protocolUDP, 9090) {
+		t.Fatal("RuleUsesProtocolPort() 未识别 UDP 映射")
+	}
+}
+
 func TestLoadConfigAllowsEmptyRules(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	if err := os.WriteFile(path, []byte(`{"admin_port":9090,"rules":[]}`), 0o600); err != nil {
@@ -210,6 +281,17 @@ func TestLoadConfigRejectsInvalidContent(t *testing.T) {
 				"rules": [
 					{"local_port":8080,"target":"127.0.0.1:9000"},
 					{"local_port":8080,"target":"127.0.0.1:9001"}
+				]
+			}`,
+			want: "相同的 local_port",
+		},
+		{
+			name: "duplicate local port across all and tcp",
+			content: `{
+				"admin_port": 9090,
+				"rules": [
+					{"mappings":[{"protocol":"all","local_port":8080,"target_host":"127.0.0.1","target_port":9000}]},
+					{"mappings":[{"protocol":"tcp","local_port":8080,"target_host":"127.0.0.1","target_port":9001}]}
 				]
 			}`,
 			want: "相同的 local_port",
@@ -301,6 +383,11 @@ func TestLoadConfigRejectsInvalidContent(t *testing.T) {
 			name:    "range count mismatch",
 			content: `{"admin_port":9090,"rules":[{"mappings":[{"local_port":19030,"local_port_end":19032,"target_host":"10.0.0.22","target_port":20000,"target_port_end":20001}]}],"protection_rules":[]}`,
 			want:    "数量必须一致",
+		},
+		{
+			name:    "invalid mapping protocol",
+			content: `{"admin_port":9090,"rules":[{"mappings":[{"protocol":"sctp","local_port":8080,"target_host":"127.0.0.1","target_port":9000}]}],"protection_rules":[]}`,
+			want:    "protocol 无效",
 		},
 		{
 			name:    "range too large",

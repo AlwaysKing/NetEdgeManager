@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"nettransfer/internal/dnsprovider"
+	"netedgemanager/internal/dnsprovider"
 )
 
 const (

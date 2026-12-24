@@ -117,6 +117,7 @@ func (center *LogCenter) AddActive(record ForwardRecord, upload *atomic.Int64, d
 		record.StartedAt = center.now()
 	}
 	record.Kind = normalizedRecordKind(record.Kind)
+	record.Protocol = normalizedRecordProtocol(record.Protocol)
 	if record.Result == "" {
 		record.Result = RecordResultActive
 	}
@@ -134,6 +135,7 @@ func (center *LogCenter) AddCompleted(record ForwardRecord) uint64 {
 		record.StartedAt = center.now()
 	}
 	record.Kind = normalizedRecordKind(record.Kind)
+	record.Protocol = normalizedRecordProtocol(record.Protocol)
 	center.mu.Lock()
 	defer center.mu.Unlock()
 	center.nextID++

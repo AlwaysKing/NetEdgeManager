@@ -28,7 +28,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"nettransfer/internal/forward"
+	"netedgemanager/internal/forward"
 )
 
 func testLogger() *slog.Logger {
@@ -333,7 +333,7 @@ func TestReverseProxyRecordsAuthPageAccess(t *testing.T) {
 	}
 	runtime := &portRuntime{port: 8443}
 	runtime.config.Store(&portRouteConfig{port: 8443, httpsRoutes: newSiteRouteTable()})
-	request := httptest.NewRequest(http.MethodGet, "https://www.a.com:8443/.nettransfer-auth/abc", nil)
+	request := httptest.NewRequest(http.MethodGet, "https://www.a.com:8443/.netedgemanager-auth/abc", nil)
 	recorder := httptest.NewRecorder()
 
 	manager.servePortRequest(runtime, ProtocolHTTPS, recorder, request)

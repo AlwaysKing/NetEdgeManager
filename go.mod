@@ -1,4 +1,4 @@
-module nettransfer
+module netedgemanager
 
 go 1.22.0
 

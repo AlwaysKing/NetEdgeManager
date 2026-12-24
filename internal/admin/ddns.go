@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"nettransfer/internal/ddns"
+	"netedgemanager/internal/ddns"
 )
 
 func (server *Server) handleDDNSProviderTypes(writer http.ResponseWriter, request *http.Request) {

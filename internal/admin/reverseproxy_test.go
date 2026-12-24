@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"nettransfer/internal/forward"
-	"nettransfer/internal/reverseproxy"
+	"netedgemanager/internal/forward"
+	"netedgemanager/internal/reverseproxy"
 )
 
 type fakeReverseProxyManager struct {
@@ -610,6 +610,33 @@ func TestReverseProxyPortConflictWithRulesAndAdminPort(t *testing.T) {
 	if settingsResponse.Code != http.StatusConflict ||
 		!strings.Contains(settingsResponse.Body.String(), "反向代理站点“博客”") {
 		t.Fatalf("PATCH /api/settings status = %d, body = %s", settingsResponse.Code, settingsResponse.Body.String())
+	}
+}
+
+func TestReverseProxyPortConflictIgnoresUDPOnlyRules(t *testing.T) {
+	server := &Server{
+		proxyManager: &fakeReverseProxyManager{
+			portOwners: map[int]string{8443: "反向代理站点“博客”"},
+		},
+	}
+	udpRule := forward.Rule{Mappings: []forward.RuleMapping{{
+		Protocol:   "udp",
+		LocalPort:  8443,
+		TargetHost: "127.0.0.1",
+		TargetPort: 8080,
+	}}}
+	if conflict := server.reverseProxyConflictForRule(udpRule); conflict != "" {
+		t.Fatalf("UDP 映射不应与 TCP 反向代理端口冲突: %s", conflict)
+	}
+
+	allRule := forward.Rule{Mappings: []forward.RuleMapping{{
+		Protocol:   "all",
+		LocalPort:  8443,
+		TargetHost: "127.0.0.1",
+		TargetPort: 8080,
+	}}}
+	if conflict := server.reverseProxyConflictForRule(allRule); !strings.Contains(conflict, "反向代理站点“博客”") {
+		t.Fatalf("全部协议映射应检查 TCP 端口冲突，实际 = %q", conflict)
 	}
 }
 

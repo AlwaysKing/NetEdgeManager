@@ -717,7 +717,7 @@ func downloadDatabaseURL(ctx context.Context, client *http.Client, url string, t
 	if err != nil {
 		return err
 	}
-	request.Header.Set("User-Agent", "NetTransfer/1.0 (+https://db-ip.com)")
+	request.Header.Set("User-Agent", "NetEdgeManager/1.0 (+https://db-ip.com)")
 
 	response, err := client.Do(request)
 	if err != nil {

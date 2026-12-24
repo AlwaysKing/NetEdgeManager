@@ -297,7 +297,7 @@ func TestBarkUserAuthenticationFlow(t *testing.T) {
 		}
 		sentDeviceKey = payload.DeviceKey
 		sentCode = payload.Body
-		if payload.Title != "NetTransfer" {
+		if payload.Title != "网络边界管理" {
 			t.Fatalf("Bark 标题 = %q", payload.Title)
 		}
 		return &http.Response{
@@ -463,7 +463,7 @@ func TestBarkConnectionTestSendsTestNotification(t *testing.T) {
 		requests[0].method != http.MethodPost ||
 		requests[0].url != "https://api.day.app/push" ||
 		requests[0].deviceKey != "key" ||
-		requests[0].title != "NetTransfer" ||
+		requests[0].title != "网络边界管理" ||
 		requests[0].body != "测试通知" ||
 		requests[1].method != http.MethodPost ||
 		requests[1].url != "https://notify.example.com" ||

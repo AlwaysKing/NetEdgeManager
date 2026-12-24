@@ -1,5 +1,6 @@
 /bin/
 /nettransfer
+/netedgemanager
 /geoip.mmdb
 /.geoip.mmdb.tmp-*
 /certificates.json

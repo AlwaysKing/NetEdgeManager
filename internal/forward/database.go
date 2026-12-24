@@ -107,6 +107,7 @@ func ensureDatabaseSchema(sqlDB *sql.DB) error {
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			started_at INTEGER NOT NULL,
 			kind TEXT NOT NULL DEFAULT 'forward',
+			protocol TEXT NOT NULL DEFAULT 'tcp',
 			rule_id INTEGER NOT NULL,
 			rule_name TEXT NOT NULL,
 			local_port INTEGER NOT NULL,
@@ -133,18 +134,19 @@ func ensureDatabaseSchema(sqlDB *sql.DB) error {
 			return fmt.Errorf("初始化配置数据库结构失败: %w", err)
 		}
 	}
-	if err := ensureForwardRecordKindColumn(sqlDB); err != nil {
+	if err := ensureForwardRecordColumns(sqlDB); err != nil {
 		return err
 	}
 	return nil
 }
 
-func ensureForwardRecordKindColumn(sqlDB *sql.DB) error {
+func ensureForwardRecordColumns(sqlDB *sql.DB) error {
 	rows, err := sqlDB.Query(`PRAGMA table_info(forward_records)`)
 	if err != nil {
 		return fmt.Errorf("检查转发记录表结构失败: %w", err)
 	}
 	hasKind := false
+	hasProtocol := false
 	for rows.Next() {
 		var cid int
 		var name string
@@ -159,6 +161,9 @@ func ensureForwardRecordKindColumn(sqlDB *sql.DB) error {
 		if name == "kind" {
 			hasKind = true
 		}
+		if name == "protocol" {
+			hasProtocol = true
+		}
 	}
 	if err := rows.Close(); err != nil {
 		return fmt.Errorf("关闭转发记录表结构查询失败: %w", err)
@@ -168,8 +173,16 @@ func ensureForwardRecordKindColumn(sqlDB *sql.DB) error {
 			return fmt.Errorf("补充转发记录类型字段失败: %w", err)
 		}
 	}
+	if !hasProtocol {
+		if _, err := sqlDB.Exec(`ALTER TABLE forward_records ADD COLUMN protocol TEXT NOT NULL DEFAULT 'tcp'`); err != nil {
+			return fmt.Errorf("补充转发记录协议字段失败: %w", err)
+		}
+	}
 	if _, err := sqlDB.Exec(`CREATE INDEX IF NOT EXISTS idx_forward_records_kind ON forward_records(kind)`); err != nil {
 		return fmt.Errorf("初始化转发记录类型索引失败: %w", err)
+	}
+	if _, err := sqlDB.Exec(`CREATE INDEX IF NOT EXISTS idx_forward_records_protocol ON forward_records(protocol)`); err != nil {
+		return fmt.Errorf("初始化转发记录协议索引失败: %w", err)
 	}
 	return nil
 }

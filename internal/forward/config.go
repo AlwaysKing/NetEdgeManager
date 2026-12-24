@@ -16,6 +16,10 @@ import (
 const (
 	defaultAdminPort    = 9090
 	maxMappingRangeSize = 1024
+
+	protocolTCP = "tcp"
+	protocolUDP = "udp"
+	protocolAll = "all"
 )
 
 // Config 描述管理页面和流量转发配置。
@@ -35,6 +39,7 @@ func (config Config) UsesRegionConditions() bool {
 
 // RuleMapping 描述一个本地端口或范围到目标地址和端口范围的映射。
 type RuleMapping struct {
+	Protocol      string `json:"protocol,omitempty"`
 	LocalPort     int    `json:"local_port"`
 	LocalPortEnd  int    `json:"local_port_end,omitempty"`
 	TargetHost    string `json:"target_host"`
@@ -56,9 +61,15 @@ type Rule struct {
 }
 
 type ruleEndpoint struct {
+	Protocol   string
 	LocalPort  int
 	TargetHost string
 	TargetPort int
+}
+
+type protocolPort struct {
+	protocol string
+	port     int
 }
 
 // LoadConfig 读取并校验旧版 JSON 配置文件。
@@ -227,7 +238,7 @@ func (config *Config) normalizeAndValidate() error {
 		}
 	}
 
-	usedPorts := make(map[int]string)
+	usedPorts := make(map[protocolPort]string)
 	for index := range config.Rules {
 		rule := &config.Rules[index]
 		for _, protectionID := range rule.ProtectionRuleIDs {
@@ -242,13 +253,14 @@ func (config *Config) normalizeAndValidate() error {
 			}
 		}
 		for _, endpoint := range expandRuleEndpoints(*rule) {
-			if previous, exists := usedPorts[endpoint.LocalPort]; exists {
-				return fmt.Errorf("流量转发 %q 与流量转发 %q 使用了相同的 local_port %d", rule.Name, previous, endpoint.LocalPort)
+			key := protocolPort{protocol: endpoint.Protocol, port: endpoint.LocalPort}
+			if previous, exists := usedPorts[key]; exists {
+				return fmt.Errorf("流量转发 %q 与流量转发 %q 使用了相同的 local_port %d（协议 %s）", rule.Name, previous, endpoint.LocalPort, strings.ToUpper(endpoint.Protocol))
 			}
-			if endpoint.LocalPort == config.AdminPort {
+			if endpoint.Protocol == protocolTCP && endpoint.LocalPort == config.AdminPort {
 				return fmt.Errorf("流量转发 %q 的本地端口 %d 与 admin_port 不能相同", rule.Name, endpoint.LocalPort)
 			}
-			usedPorts[endpoint.LocalPort] = rule.Name
+			usedPorts[key] = rule.Name
 		}
 	}
 	return nil
@@ -270,6 +282,7 @@ func normalizeAndValidateRule(rule *Rule) error {
 			return fmt.Errorf("target 无效: %w", err)
 		}
 		rule.Mappings = []RuleMapping{{
+			Protocol:   protocolTCP,
 			LocalPort:  legacyLocalPort,
 			TargetHost: host,
 			TargetPort: port,
@@ -280,9 +293,14 @@ func normalizeAndValidateRule(rule *Rule) error {
 	rule.LocalPort = 0
 	rule.Target = ""
 
-	usedLocalPorts := make(map[int]struct{})
+	usedLocalPorts := make(map[protocolPort]struct{})
 	for index := range rule.Mappings {
 		mapping := &rule.Mappings[index]
+		protocol, err := normalizeProtocol(mapping.Protocol)
+		if err != nil {
+			return fmt.Errorf("第 %d 个映射 protocol 无效: %w", index+1, err)
+		}
+		mapping.Protocol = protocol
 		if err := validatePort(mapping.LocalPort); err != nil {
 			return fmt.Errorf("第 %d 个映射 local_port 无效: %w", index+1, err)
 		}
@@ -322,11 +340,14 @@ func normalizeAndValidateRule(rule *Rule) error {
 		if localCount != targetCount {
 			return fmt.Errorf("第 %d 个映射的本地端口范围与目标端口范围数量必须一致", index+1)
 		}
-		for port := mapping.LocalPort; port <= localEnd; port++ {
-			if _, duplicate := usedLocalPorts[port]; duplicate {
-				return fmt.Errorf("第 %d 个映射的本地端口 %d 重复", index+1, port)
+		for _, protocol := range mappingProtocols(mapping.Protocol) {
+			for port := mapping.LocalPort; port <= localEnd; port++ {
+				key := protocolPort{protocol: protocol, port: port}
+				if _, duplicate := usedLocalPorts[key]; duplicate {
+					return fmt.Errorf("第 %d 个映射在 %s 协议下的本地端口 %d 重复", index+1, strings.ToUpper(protocol), port)
+				}
+				usedLocalPorts[key] = struct{}{}
 			}
-			usedLocalPorts[port] = struct{}{}
 		}
 	}
 
@@ -362,9 +383,24 @@ func NormalizeRule(rule Rule) (Rule, error) {
 	return rule, nil
 }
 
-// RuleUsesPort 判断流量转发映射是否包含指定本地端口。
+// RuleUsesPort 判断流量转发映射是否包含指定 TCP 本地端口。
 func RuleUsesPort(rule Rule, port int) bool {
+	return RuleUsesProtocolPort(rule, protocolTCP, port)
+}
+
+// RuleUsesProtocolPort 判断流量转发映射是否包含指定协议和本地端口。
+func RuleUsesProtocolPort(rule Rule, protocol string, port int) bool {
+	targetProtocol, err := normalizeProtocol(protocol)
+	if err != nil || targetProtocol == protocolAll {
+		return false
+	}
+	if len(rule.Mappings) == 0 {
+		return targetProtocol == protocolTCP && rule.LocalPort == port
+	}
 	for _, mapping := range rule.Mappings {
+		if !mappingUsesProtocol(mapping.Protocol, targetProtocol) {
+			continue
+		}
 		end := mapping.LocalPortEnd
 		if end == 0 {
 			end = mapping.LocalPort
@@ -373,7 +409,7 @@ func RuleUsesPort(rule Rule, port int) bool {
 			return true
 		}
 	}
-	return rule.LocalPort == port && len(rule.Mappings) == 0
+	return false
 }
 
 func parseTargetAddress(address string) (string, int, error) {
@@ -417,6 +453,10 @@ func normalizeTargetHost(value string) (string, error) {
 func expandRuleEndpoints(rule Rule) []ruleEndpoint {
 	endpoints := make([]ruleEndpoint, 0, len(rule.Mappings))
 	for _, mapping := range rule.Mappings {
+		protocol, err := normalizeProtocol(mapping.Protocol)
+		if err != nil {
+			continue
+		}
 		localEnd := mapping.LocalPortEnd
 		if localEnd == 0 {
 			localEnd = mapping.LocalPort
@@ -430,11 +470,14 @@ func expandRuleEndpoints(rule Rule) []ruleEndpoint {
 			continue
 		}
 		for offset := 0; offset <= localEnd-mapping.LocalPort; offset++ {
-			endpoints = append(endpoints, ruleEndpoint{
-				LocalPort:  mapping.LocalPort + offset,
-				TargetHost: mapping.TargetHost,
-				TargetPort: mapping.TargetPort + offset,
-			})
+			for _, endpointProtocol := range mappingProtocols(protocol) {
+				endpoints = append(endpoints, ruleEndpoint{
+					Protocol:   endpointProtocol,
+					LocalPort:  mapping.LocalPort + offset,
+					TargetHost: mapping.TargetHost,
+					TargetPort: mapping.TargetPort + offset,
+				})
+			}
 		}
 	}
 	return endpoints
@@ -442,6 +485,40 @@ func expandRuleEndpoints(rule Rule) []ruleEndpoint {
 
 func (mapping RuleMapping) targetAddress() string {
 	return net.JoinHostPort(mapping.TargetHost, strconv.Itoa(mapping.TargetPort))
+}
+
+func normalizeProtocol(value string) (string, error) {
+	protocol := strings.ToLower(strings.TrimSpace(value))
+	if protocol == "" {
+		return protocolTCP, nil
+	}
+	switch protocol {
+	case protocolTCP, protocolUDP, protocolAll:
+		return protocol, nil
+	default:
+		return "", errors.New("必须是 tcp、udp 或 all")
+	}
+}
+
+func mappingProtocols(protocol string) []string {
+	if protocol == protocolAll {
+		return []string{protocolTCP, protocolUDP}
+	}
+	if protocol == protocolUDP {
+		return []string{protocolUDP}
+	}
+	return []string{protocolTCP}
+}
+
+func mappingUsesProtocol(mappingProtocol string, targetProtocol string) bool {
+	protocol, err := normalizeProtocol(mappingProtocol)
+	if err != nil {
+		protocol = protocolTCP
+	}
+	if protocol == protocolAll {
+		return targetProtocol == protocolTCP || targetProtocol == protocolUDP
+	}
+	return protocol == targetProtocol
 }
 
 func validatePort(port int) error {

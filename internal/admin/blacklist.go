@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"strings"
 
-	"nettransfer/internal/forward"
+	"netedgemanager/internal/forward"
 )
 
 func (server *Server) handleBlacklist(writer http.ResponseWriter, request *http.Request) {

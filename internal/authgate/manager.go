@@ -24,12 +24,12 @@ import (
 
 	"golang.org/x/net/publicsuffix"
 
-	"nettransfer/internal/forward"
+	"netedgemanager/internal/forward"
 )
 
 const (
 	HeaderName               = "X-Access-Token"
-	CookieName               = "nettransfer_access"
+	CookieName               = "netedgemanager_access"
 	ChallengeTTL             = 5 * time.Minute
 	DefaultTokenTTLSeconds   = 12 * 60 * 60
 	MinTokenTTLSeconds       = 60
@@ -38,13 +38,13 @@ const (
 	BarkCodeCooldown         = 30 * time.Second
 	BarkCodeLength           = 4
 	MaxBarkCodeAttempts      = 5
-	challengePathPrefix      = "/.nettransfer-auth/"
+	challengePathPrefix      = "/.netedgemanager-auth/"
 	maxChallengeBody         = 4096
 	maxChallengeTries        = 5
 	maxAuthFailuresIP        = 5
 	authFailureWindow        = 5 * time.Minute
 	barkRequestTimeout       = 10 * time.Second
-	barkNotificationTitle    = "NetTransfer"
+	barkNotificationTitle    = "网络边界管理"
 	maxBarkResponseBodyBytes = 4096
 )
 

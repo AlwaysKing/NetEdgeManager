@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"nettransfer/internal/forward"
+	"netedgemanager/internal/forward"
 )
 
 type reverseProxyRecordContextKey struct{}

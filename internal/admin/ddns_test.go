@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"testing"
 
-	"nettransfer/internal/ddns"
-	"nettransfer/internal/dnsprovider"
+	"netedgemanager/internal/ddns"
+	"netedgemanager/internal/dnsprovider"
 )
 
 type fakeDDNSManager struct {

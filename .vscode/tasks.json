@@ -2,9 +2,9 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "NetTransfer: 启动",
+      "label": "网络边界管理: 启动",
       "type": "shell",
-      "command": "go run ./cmd/nettransfer -config config.json",
+      "command": "go run ./cmd/netedgemanager -config config.json",
       "options": {
         "cwd": "${workspaceFolder}"
       },

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"nettransfer/internal/geoip"
+	"netedgemanager/internal/geoip"
 )
 
 func TestRecordStoreKeepsLatestRecords(t *testing.T) {
@@ -25,6 +25,9 @@ func TestRecordStoreKeepsLatestRecords(t *testing.T) {
 	}
 	if records[0].RuleName != "rule-5" || records[0].ID != 5 {
 		t.Fatalf("最新记录 = %#v", records[0])
+	}
+	if records[0].Protocol != protocolTCP {
+		t.Fatalf("默认记录协议 = %q, want tcp", records[0].Protocol)
 	}
 	if records[2].RuleName != "rule-3" || records[2].ID != 3 {
 		t.Fatalf("最旧记录 = %#v", records[2])
@@ -105,7 +108,7 @@ func TestDatabaseRecordStorePersistsAndUpdates(t *testing.T) {
 		t.Fatalf("OpenDatabase() error = %v", err)
 	}
 	store := newDatabaseRecordStore(database)
-	id, err := store.add(ForwardRecord{StartedAt: time.Now(), RuleID: 1, RuleName: "database", LocalPort: 8080, Client: "127.0.0.1:41000", Target: "127.0.0.1:9000", Result: RecordResultActive})
+	id, err := store.add(ForwardRecord{StartedAt: time.Now(), Protocol: protocolUDP, RuleID: 1, RuleName: "database", LocalPort: 8080, Client: "127.0.0.1:41000", Target: "127.0.0.1:9000", Result: RecordResultActive})
 	if err != nil {
 		t.Fatalf("add() error = %v", err)
 	}
@@ -129,7 +132,7 @@ func TestDatabaseRecordStorePersistsAndUpdates(t *testing.T) {
 		t.Fatalf("持久化记录 = %#v", page)
 	}
 	record := page.Records[0]
-	if record.ID != id || record.Upload != 100 || record.Download != 200 || record.DurationMS != 5000 || record.Result != RecordResultSuccess {
+	if record.ID != id || record.Protocol != protocolUDP || record.Upload != 100 || record.Download != 200 || record.DurationMS != 5000 || record.Result != RecordResultSuccess {
 		t.Fatalf("持久化后的记录 = %#v", record)
 	}
 }
@@ -341,7 +344,7 @@ func TestDatabaseRecordStoreMigratesKindColumn(t *testing.T) {
 	}
 	defer database.Close()
 	page, err := newDatabaseRecordStore(database).query(ForwardRecordQuery{Page: 1, PageSize: 10})
-	if err != nil || page.Total != 1 || page.Records[0].Kind != RecordKindForward {
+	if err != nil || page.Total != 1 || page.Records[0].Kind != RecordKindForward || page.Records[0].Protocol != protocolTCP {
 		t.Fatalf("迁移后的旧记录 = %#v err=%v", page, err)
 	}
 }

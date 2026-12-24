@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"nettransfer/internal/geoip"
+	"netedgemanager/internal/geoip"
 )
 
 const (

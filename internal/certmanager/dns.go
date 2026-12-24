@@ -14,7 +14,7 @@ import (
 	"github.com/go-acme/lego/v4/providers/dns/huaweicloud"
 	"github.com/go-acme/lego/v4/providers/dns/tencentcloud"
 
-	"nettransfer/internal/dnsprovider"
+	"netedgemanager/internal/dnsprovider"
 )
 
 const (

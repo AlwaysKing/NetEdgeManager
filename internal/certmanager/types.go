@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"nettransfer/internal/dnsprovider"
+	"netedgemanager/internal/dnsprovider"
 )
 
 const (
@@ -43,7 +43,7 @@ func validationError(message string) error {
 	return &ValidationError{Message: message}
 }
 
-// Certificate 描述一张由 NetTransfer 管理的多域名证书。
+// Certificate 描述一张由 NetEdgeManager 管理的多域名证书。
 type Certificate struct {
 	ID             int               `json:"id"`
 	Name           string            `json:"name"`

@@ -1219,6 +1219,7 @@ func TestRuleCRUDPersistenceAndProtectionUsage(t *testing.T) {
 		Subdomain:         "www",
 		Domains:           []string{"example.com"},
 		Upstream:          "http://127.0.0.1:8080",
+		DNSSync:           true,
 		ProtectionRuleIDs: []int{11},
 	})
 	if err != nil {
@@ -1230,6 +1231,9 @@ func TestRuleCRUDPersistenceAndProtectionUsage(t *testing.T) {
 	if reference, used := manager.ProtectionRuleInUse(11); !used || !strings.Contains(reference, "子域名规则") {
 		t.Fatalf("ProtectionRuleInUse(11) = %q, %v", reference, used)
 	}
+	if !rule.DNSSync {
+		t.Fatalf("CreateRule().DNSSync = false")
+	}
 	if _, err := manager.UpdateRule(site.ID, rule.ID, RulePatch{
 		Subdomain:          pointerString("*"),
 		Domains:            pointerStrings([]string{"example.com"}),
@@ -1238,6 +1242,7 @@ func TestRuleCRUDPersistenceAndProtectionUsage(t *testing.T) {
 		RewriteHost:        pointerBool(true),
 		XForwarded:         pointerBool(false),
 		InsecureSkipVerify: pointerBool(true),
+		DNSSync:            pointerBool(true),
 	}); err != nil {
 		t.Fatalf("UpdateRule() error = %v", err)
 	}
@@ -1248,6 +1253,7 @@ func TestRuleCRUDPersistenceAndProtectionUsage(t *testing.T) {
 		views[0].XForwarded == nil ||
 		*views[0].XForwarded ||
 		!views[0].InsecureSkipVerify ||
+		!views[0].DNSSync ||
 		views[0].Status != StatusDisabled {
 		t.Fatalf("ListRules() after update = %#v, %v", views, err)
 	}
@@ -1271,6 +1277,7 @@ func TestRuleCRUDPersistenceAndProtectionUsage(t *testing.T) {
 		reopenedRules[0].XForwarded == nil ||
 		*reopenedRules[0].XForwarded ||
 		!reopenedRules[0].InsecureSkipVerify ||
+		!reopenedRules[0].DNSSync ||
 		len(reopenedRules[0].ProtectionRuleIDs) != 1 ||
 		reopenedRules[0].ProtectionRuleIDs[0] != 11 {
 		t.Fatalf("reopened rules = %#v, %v", reopenedRules, err)

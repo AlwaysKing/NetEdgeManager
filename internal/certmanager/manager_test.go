@@ -238,6 +238,48 @@ func TestCertificateDBRoundTrip(t *testing.T) {
 	}
 }
 
+func TestCertificateDefaultEmailPersistence(t *testing.T) {
+	database := openTestDatabase(t)
+	directory := t.TempDir()
+	manager, err := newManager(database, directory, testLogger(), nil, false)
+	if err != nil {
+		t.Fatalf("newManager() error = %v", err)
+	}
+	if err := manager.SetDefaultEmail(" admin@example.com "); err != nil {
+		t.Fatalf("SetDefaultEmail() error = %v", err)
+	}
+	if manager.DefaultEmail() != "admin@example.com" {
+		t.Fatalf("DefaultEmail() = %q", manager.DefaultEmail())
+	}
+	if _, err := manager.Create(CertificateInput{
+		Name:        "邮件测试",
+		Domains:     []string{"example.com"},
+		Email:       "created@example.com",
+		Environment: EnvironmentProduction,
+		Challenge:   ChallengeAuto,
+	}); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	if manager.DefaultEmail() != "created@example.com" {
+		t.Fatalf("DefaultEmail() after Create = %q", manager.DefaultEmail())
+	}
+	if err := manager.SetDefaultEmail("invalid"); err == nil {
+		t.Fatal("SetDefaultEmail(invalid) error = nil")
+	}
+	if err := manager.Close(); err != nil {
+		t.Fatalf("Close() error = %v", err)
+	}
+
+	reopened, err := newManager(database, directory, testLogger(), nil, false)
+	if err != nil {
+		t.Fatalf("reopen newManager() error = %v", err)
+	}
+	defer reopened.Close()
+	if reopened.DefaultEmail() != "created@example.com" {
+		t.Fatalf("reopened DefaultEmail() = %q", reopened.DefaultEmail())
+	}
+}
+
 func TestACMEAccountDBRoundTrip(t *testing.T) {
 	database := openTestDatabase(t)
 	if err := ensureCertificateSchema(database); err != nil {

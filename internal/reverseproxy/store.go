@@ -21,6 +21,12 @@ func ensureReverseProxySchema(database *sql.DB) error {
 			updated_at INTEGER NOT NULL
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_reverse_proxy_rules_site_id ON reverse_proxy_rules(site_id, id)`,
+		`CREATE TABLE IF NOT EXISTS reverse_proxy_ddns_records (
+			host TEXT PRIMARY KEY,
+			domain_id INTEGER NOT NULL,
+			record_id TEXT NOT NULL,
+			updated_at INTEGER NOT NULL
+		)`,
 	}
 	for _, statement := range statements {
 		if _, err := database.Exec(statement); err != nil {
@@ -196,6 +202,70 @@ func deleteSiteAndRulesFromDB(database *sql.DB, id int) error {
 	}
 	if err := transaction.Commit(); err != nil {
 		return fmt.Errorf("提交删除反向代理站点事务失败: %w", err)
+	}
+	return nil
+}
+
+// DNSSyncBinding 记录反向代理自动创建并托管的 DDNS 解析记录。
+type DNSSyncBinding struct {
+	Host     string
+	DomainID int
+	RecordID string
+}
+
+// LoadDNSSyncBindings 读取全部反向代理自动创建的 DDNS 记录映射。
+func LoadDNSSyncBindings(database *sql.DB) (map[string]DNSSyncBinding, error) {
+	if database == nil {
+		return map[string]DNSSyncBinding{}, nil
+	}
+	rows, err := database.Query(`SELECT host, domain_id, record_id FROM reverse_proxy_ddns_records ORDER BY host ASC`)
+	if err != nil {
+		return nil, fmt.Errorf("读取反向代理 DDNS 同步映射失败: %w", err)
+	}
+	defer rows.Close()
+	bindings := make(map[string]DNSSyncBinding)
+	for rows.Next() {
+		var binding DNSSyncBinding
+		if err := rows.Scan(&binding.Host, &binding.DomainID, &binding.RecordID); err != nil {
+			return nil, fmt.Errorf("读取反向代理 DDNS 同步映射行失败: %w", err)
+		}
+		bindings[binding.Host] = binding
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("遍历反向代理 DDNS 同步映射失败: %w", err)
+	}
+	return bindings, nil
+}
+
+// SaveDNSSyncBinding 保存反向代理自动创建的 DDNS 记录映射。
+func SaveDNSSyncBinding(database *sql.DB, binding DNSSyncBinding) error {
+	if database == nil {
+		return nil
+	}
+	_, err := database.Exec(
+		`INSERT INTO reverse_proxy_ddns_records (host, domain_id, record_id, updated_at) VALUES (?, ?, ?, ?)
+		 ON CONFLICT(host) DO UPDATE SET
+			domain_id = excluded.domain_id,
+			record_id = excluded.record_id,
+			updated_at = excluded.updated_at`,
+		binding.Host,
+		binding.DomainID,
+		binding.RecordID,
+		time.Now().UnixMilli(),
+	)
+	if err != nil {
+		return fmt.Errorf("保存反向代理 DDNS 同步映射失败: %w", err)
+	}
+	return nil
+}
+
+// DeleteDNSSyncBinding 删除反向代理自动创建的 DDNS 记录映射。
+func DeleteDNSSyncBinding(database *sql.DB, host string) error {
+	if database == nil {
+		return nil
+	}
+	if _, err := database.Exec(`DELETE FROM reverse_proxy_ddns_records WHERE host = ?`, host); err != nil {
+		return fmt.Errorf("删除反向代理 DDNS 同步映射失败: %w", err)
 	}
 	return nil
 }

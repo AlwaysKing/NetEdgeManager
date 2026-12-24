@@ -582,6 +582,7 @@ func (manager *Manager) CreateRule(siteID int, input RuleInput) (RuleView, error
 		RewriteHost:        input.RewriteHost,
 		XForwarded:         cloneOptionalBool(input.XForwarded),
 		InsecureSkipVerify: input.InsecureSkipVerify,
+		DNSSync:            input.DNSSync,
 		ProtectionRuleIDs:  append([]int(nil), input.ProtectionRuleIDs...),
 	}
 	now := time.Now()
@@ -1226,6 +1227,9 @@ func applyRulePatch(rule *ProxyRule, patch RulePatch) {
 	}
 	if patch.InsecureSkipVerify != nil {
 		rule.InsecureSkipVerify = *patch.InsecureSkipVerify
+	}
+	if patch.DNSSync != nil {
+		rule.DNSSync = *patch.DNSSync
 	}
 	if patch.ProtectionRuleIDs != nil {
 		rule.ProtectionRuleIDs = append([]int(nil), (*patch.ProtectionRuleIDs)...)

@@ -1758,15 +1758,8 @@
       flex-wrap: wrap;
     }
 
-    .proxy-rules-header {
-      margin-top: 20px;
-      padding-top: 16px;
-      border-top: 1px solid var(--line-soft);
-    }
-
-    .proxy-rules-header h3 {
-      margin: 0;
-      font-size: 15px;
+    #reverseproxy-site-detail > .table-wrap {
+      margin-top: 16px;
     }
 
     .proxy-rules-table {
@@ -2155,6 +2148,10 @@
       margin-top: 12px;
     }
 
+    #reverseproxy-rule-dns-sync-field {
+      margin-left: auto;
+    }
+
     .proxy-protection-tag {
       margin-left: 5px;
       color: var(--muted);
@@ -2516,6 +2513,16 @@
       color: var(--text);
       font-size: 13px;
       cursor: pointer;
+    }
+
+    .checkbox-inline.is-disabled {
+      color: var(--muted);
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    .checkbox-inline input:disabled {
+      cursor: not-allowed;
     }
 
     .proxy-option-checkboxes {
@@ -3130,10 +3137,9 @@
                     <h2 id="reverseproxy-selected-name"></h2>
                     <div id="reverseproxy-selected-identity" class="subline"></div>
                   </div>
-                </div>
-                <div class="table-header proxy-rules-header">
-                  <h3>子域名规则 <span id="reverseproxy-rule-count"></span></h3>
-                  <button id="add-reverseproxy-rule-button" class="primary" type="button">添加规则</button>
+                  <div class="toolbar">
+                    <button id="add-reverseproxy-rule-button" class="primary" type="button">添加规则</button>
+                  </div>
                 </div>
                 <div class="table-wrap">
                   <table class="proxy-rules-table">
@@ -3919,6 +3925,10 @@
             <input id="reverseproxy-rule-insecure-skip-verify" type="checkbox">
             <span>不验证上游证书</span>
           </label>
+          <label id="reverseproxy-rule-dns-sync-field" class="checkbox-inline is-disabled" title="当前作用域名未匹配到 DDNS 托管域名">
+            <input id="reverseproxy-rule-dns-sync" type="checkbox" disabled>
+            <span>DNS同步</span>
+          </label>
         </div>
         <div class="proxy-rule-domain-field">
           <span>作用域选择</span>
@@ -4090,6 +4100,27 @@
     </form>
   </dialog>
 
+  <dialog id="certificate-email-dialog" aria-labelledby="certificate-email-dialog-title">
+    <form id="certificate-email-form">
+      <div class="dialog-header">
+        <h2 id="certificate-email-dialog-title">填写证书邮箱</h2>
+        <button id="certificate-email-close-button" class="close-button" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="dialog-body">
+        <p class="dialog-hint">自动创建证书需要填写 ACME 邮箱，保存后会自动复用于后续证书创建。</p>
+        <label>
+          邮箱地址
+          <input id="certificate-email-input" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com" required>
+        </label>
+        <p id="certificate-email-message" class="form-message" aria-live="polite"></p>
+      </div>
+      <div class="dialog-footer">
+        <button id="certificate-email-cancel-button" class="secondary" type="button">取消</button>
+        <button id="certificate-email-submit-button" class="primary" type="submit">保存并继续</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="confirm-dialog" role="alertdialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
     <div class="dialog-header">
       <h2 id="confirm-title">确认操作</h2>
@@ -4238,7 +4269,6 @@
     const reverseProxySelectedName = document.querySelector("#reverseproxy-selected-name");
     const reverseProxySelectedIdentity = document.querySelector("#reverseproxy-selected-identity");
     const reverseProxyRuleList = document.querySelector("#reverseproxy-rule-list");
-    const reverseProxyRuleCount = document.querySelector("#reverseproxy-rule-count");
     const addReverseProxyRuleButton = document.querySelector("#add-reverseproxy-rule-button");
     const reverseProxyDialog = document.querySelector("#reverseproxy-dialog");
     const reverseProxyDialogTitle = document.querySelector("#reverseproxy-dialog-title");
@@ -4269,6 +4299,8 @@
     const reverseProxyRuleRewriteHostCheckbox = document.querySelector("#reverseproxy-rule-rewrite-host");
     const reverseProxyRuleXForwardedCheckbox = document.querySelector("#reverseproxy-rule-x-forwarded");
     const reverseProxyRuleInsecureSkipVerifyCheckbox = document.querySelector("#reverseproxy-rule-insecure-skip-verify");
+    const reverseProxyRuleDNSSyncField = document.querySelector("#reverseproxy-rule-dns-sync-field");
+    const reverseProxyRuleDNSSyncCheckbox = document.querySelector("#reverseproxy-rule-dns-sync");
     const reverseProxyRuleProtectionSelectMount = document.querySelector("#reverseproxy-rule-protection-select");
     const reverseProxyRuleProtectionAddButton = document.querySelector("#reverseproxy-rule-protection-add");
     const reverseProxyRuleProtectionList = document.querySelector("#reverseproxy-rule-protection-list");
@@ -4324,6 +4356,13 @@
     const protectionCancelButton = document.querySelector("#protection-cancel-button");
     const protectionCloseButton = document.querySelector("#protection-close-button");
     const protectionForm = document.querySelector("#protection-form");
+    const certificateEmailDialog = document.querySelector("#certificate-email-dialog");
+    const certificateEmailDialogForm = document.querySelector("#certificate-email-form");
+    const certificateEmailDialogInput = document.querySelector("#certificate-email-input");
+    const certificateEmailDialogMessage = document.querySelector("#certificate-email-message");
+    const certificateEmailDialogSubmitButton = document.querySelector("#certificate-email-submit-button");
+    const certificateEmailDialogCancelButton = document.querySelector("#certificate-email-cancel-button");
+    const certificateEmailDialogCloseButton = document.querySelector("#certificate-email-close-button");
     const confirmDialog = document.querySelector("#confirm-dialog");
     const confirmTitle = document.querySelector("#confirm-title");
     const confirmMessage = document.querySelector("#confirm-message");
@@ -4458,8 +4497,11 @@
     let editingReverseProxyRuleID = null;
     let editingReverseProxyRuleDisabled = false;
     let reverseProxyRuleProtectionIDs = [];
+    let reverseProxyDDNSManagedDomains = [];
     let submittingReverseProxyRule = false;
+    let reverseProxyRuleDNSSyncTouched = true;
     let openReverseProxySiteMenuState = null;
+    const reverseProxyDomainCertificateDropdowns = new WeakMap();
     let currentRules = [];
     let currentRecords = [];
     let currentCertificates = [];
@@ -4511,6 +4553,9 @@
     let appInitialized = false;
     let blacklistReloading = false;
     let submittingBlacklist = false;
+    let certificateDefaultEmail = "";
+    let certificateEmailResolver = null;
+    let submittingCertificateEmail = false;
     let confirmResolver = null;
     let openDropdownInstance = null;
 
@@ -4561,6 +4606,62 @@
     function setFormMessage(element, text) {
       element.textContent = text;
       element.className = "form-message";
+    }
+
+    async function loadCertificateDefaultEmail() {
+      try {
+        const data = await request("/api/certificate-email");
+        certificateDefaultEmail = String(data?.email || "").trim();
+      } catch {
+        // 保留当前缓存值。
+      }
+    }
+
+    async function saveCertificateDefaultEmail(email) {
+      const data = await request("/api/certificate-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      certificateDefaultEmail = String(data?.email || email).trim();
+      return certificateDefaultEmail;
+    }
+
+    function resolveCertificateEmail(value) {
+      const resolver = certificateEmailResolver;
+      certificateEmailResolver = null;
+      if (resolver) {
+        resolver(value);
+      }
+    }
+
+    function closeCertificateEmailDialog(value = null) {
+      resolveCertificateEmail(value);
+      if (certificateEmailDialog.open) {
+        certificateEmailDialog.close();
+      }
+    }
+
+    function requestCertificateEmail() {
+      if (certificateEmailResolver) {
+        resolveCertificateEmail(null);
+      }
+      certificateEmailDialogInput.value = certificateDefaultEmail || "";
+      setFormMessage(certificateEmailDialogMessage, "");
+      if (!certificateEmailDialog.open) {
+        certificateEmailDialog.showModal();
+      }
+      certificateEmailDialogInput.focus();
+      return new Promise((resolve) => {
+        certificateEmailResolver = resolve;
+      });
+    }
+
+    async function ensureCertificateEmail() {
+      if (certificateDefaultEmail) {
+        return certificateDefaultEmail;
+      }
+      return requestCertificateEmail();
     }
 
     function confirmAction({ title, message: messageText, confirmText = "确定" }) {
@@ -6591,27 +6692,125 @@
       return `${certificate.name || `证书 #${certificate.id}`} · ${domains} · ${status}`;
     }
 
-    function reverseProxyCertificateOptions(selectedID = 0) {
+    function reverseProxyCertificateCoversDomain(certificate, domain) {
+      const target = normalizeReverseProxyHost(domain);
+      if (!target) {
+        return false;
+      }
+      for (const value of Array.isArray(certificate.domains) ? certificate.domains : []) {
+        const name = normalizeReverseProxyHost(value);
+        if (!name) {
+          continue;
+        }
+        if (name === target) {
+          return true;
+        }
+        if (target.startsWith("*.") || !name.startsWith("*.")) {
+          continue;
+        }
+        const suffix = name.slice(2);
+        if (target.endsWith(`.${suffix}`)) {
+          const label = target.slice(0, -(suffix.length + 1));
+          if (label && !label.includes(".")) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function reverseProxyCertificateIsUsable(certificate) {
+      return !["expired", "error"].includes(String(certificate.status || ""));
+    }
+
+    function reverseProxyCertificateOptions(domain = "", selectedID = 0) {
       const options = [{ value: "", label: "无证书（仅 HTTP）" }];
       const seen = new Set();
+      let usableCount = 0;
       for (const certificate of reverseProxyCertificates) {
         const id = Number(certificate.id);
-        if (!Number.isInteger(id) || id <= 0) {
+        if (!Number.isInteger(id) || id <= 0 || !reverseProxyCertificateIsUsable(certificate) || !reverseProxyCertificateCoversDomain(certificate, domain)) {
           continue;
         }
         seen.add(id);
+        usableCount += 1;
         options.push({
           value: String(id),
           label: reverseProxyCertificateLabel(certificate),
         });
       }
+      const normalizedDomain = normalizeReverseProxyHost(domain);
+      const managedDomain = normalizedDomain ? reverseProxyManagedDomainForHost(normalizedDomain) : null;
+      if (normalizedDomain && usableCount === 0 && managedDomain) {
+        options.push({
+          value: "auto",
+          label: `自动创建证书（${normalizedDomain} + *.${normalizedDomain}）`,
+        });
+      }
       if (selectedID > 0 && !seen.has(selectedID)) {
+        const selected = reverseProxyCertificates.find((certificate) => Number(certificate.id) === selectedID);
         options.push({
           value: String(selectedID),
-          label: `证书 #${selectedID}（当前不可用）`,
+          label: selected ? `${reverseProxyCertificateLabel(selected)}（当前不可用）` : `证书 #${selectedID}（当前不可用）`,
         });
       }
       return options;
+    }
+
+    function reverseProxyPreferredCertificateValue(domain) {
+      const matchingCertificate = reverseProxyCertificates.find((certificate) =>
+        reverseProxyCertificateIsUsable(certificate) && reverseProxyCertificateCoversDomain(certificate, domain)
+      );
+      if (matchingCertificate) {
+        return String(matchingCertificate.id);
+      }
+      return normalizeReverseProxyHost(domain) && reverseProxyManagedDomainForHost(domain) ? "auto" : "";
+    }
+
+    function reverseProxyInitialCertificateValue(domain, selectedID) {
+      if (selectedID > 0) {
+        const selected = reverseProxyCertificates.find((certificate) => Number(certificate.id) === selectedID);
+        if (selected && reverseProxyCertificateIsUsable(selected) && reverseProxyCertificateCoversDomain(selected, domain)) {
+          return String(selectedID);
+        }
+      }
+      const preferred = reverseProxyPreferredCertificateValue(domain);
+      if (preferred) {
+        return preferred;
+      }
+      return selectedID > 0 ? String(selectedID) : "";
+    }
+
+    function reverseProxyAutoCertificateName(domain, usedNames) {
+      const baseCharacters = Array.from(`自动证书 ${domain}`).slice(0, 80);
+      let candidate = baseCharacters.join("");
+      let index = 2;
+      while (usedNames.has(candidate.toLowerCase())) {
+        const suffix = ` ${index}`;
+        candidate = baseCharacters.slice(0, 80 - Array.from(suffix).length).join("") + suffix;
+        index += 1;
+      }
+      usedNames.add(candidate.toLowerCase());
+      return candidate;
+    }
+
+    function reverseProxyAutoCertificatePayload(domain, email, usedNames) {
+      const normalized = normalizeReverseProxyHost(domain);
+      const managedDomain = normalized ? reverseProxyManagedDomainForHost(normalized) : null;
+      if (!normalized || !managedDomain) {
+        return { error: `域名 ${domain} 当前未匹配到已配置的 DDNS 供应商` };
+      }
+      const bareDomain = normalized.startsWith("*.") ? normalized.slice(2) : normalized;
+      return {
+        payload: {
+          name: reverseProxyAutoCertificateName(bareDomain, usedNames),
+          domains: [bareDomain, `*.${bareDomain}`],
+          email,
+          environment: "production",
+          challenge: "dns-01",
+          ddns_provider_id: managedDomain.providerID,
+        },
+      };
     }
 
     function reverseProxySiteByID(id = selectedReverseProxyID) {
@@ -6775,6 +6974,92 @@
     function selectedReverseProxyRuleDomains() {
       return Array.from(reverseProxyRuleDomains.querySelectorAll('input[type="checkbox"]:checked'))
         .map((input) => input.value);
+    }
+
+    function normalizeReverseProxyHost(value) {
+      return String(value || "").trim().toLowerCase().replace(/\.$/, "");
+    }
+
+    async function loadReverseProxyDDNSManagedDomains() {
+      try {
+        const providers = await request("/api/ddns/providers");
+        const domains = [];
+        const seen = new Set();
+        for (const provider of Array.isArray(providers) ? providers : []) {
+          if (provider.configured === false) {
+            continue;
+          }
+          const providerID = Number(provider.id);
+          for (const domain of Array.isArray(provider.domains) ? provider.domains : []) {
+            const name = normalizeReverseProxyHost(domain.name);
+            const key = `${providerID}|${name}`;
+            if (name && providerID > 0 && !seen.has(key)) {
+              seen.add(key);
+              domains.push({
+                name,
+                providerID,
+                providerName: provider.name || provider.type_name || provider.type || `供应商 #${providerID}`,
+              });
+            }
+          }
+        }
+        reverseProxyDDNSManagedDomains = domains.sort((left, right) =>
+          right.name.length - left.name.length || left.providerID - right.providerID
+        );
+      } catch {
+        reverseProxyDDNSManagedDomains = [];
+      }
+    }
+
+    function reverseProxyManagedDomainForHost(host) {
+      const normalized = normalizeReverseProxyHost(host);
+      const base = normalized.startsWith("*.") ? normalized.slice(2) : normalized;
+      if (!base) {
+        return null;
+      }
+      return reverseProxyDDNSManagedDomains.find((entry) =>
+        base === entry.name || base.endsWith(`.${entry.name}`)
+      ) || null;
+    }
+
+    function reverseProxyRuleDNSSyncHost(subdomain, domain) {
+      const prefix = String(subdomain || "").trim().toLowerCase().replace(/\.$/, "");
+      const base = String(domain || "").trim().toLowerCase().replace(/\.$/, "");
+      if (!base) {
+        return "";
+      }
+      if (!prefix || prefix === "@") {
+        return base;
+      }
+      if (prefix === "*") {
+        return `*.${base}`;
+      }
+      return `${prefix}.${base}`;
+    }
+
+    function updateReverseProxyRuleDNSSyncAvailability() {
+      const domains = selectedReverseProxyRuleDomains();
+      const subdomain = reverseProxyRuleSubdomainInput.value;
+      const hosts = domains.map((domain) => reverseProxyRuleDNSSyncHost(subdomain, domain)).filter(Boolean);
+      const managedHosts = hosts.filter((host) => reverseProxyManagedDomainForHost(host));
+      const disabled = !String(subdomain).trim() || domains.length === 0 || managedHosts.length === 0;
+      reverseProxyRuleDNSSyncCheckbox.disabled = disabled;
+      reverseProxyRuleDNSSyncField.classList.toggle("is-disabled", disabled);
+      let hint = "勾选后自动创建并同步动态 A 记录";
+      if (!String(subdomain).trim()) {
+        hint = "请先填写子域";
+      } else if (domains.length === 0) {
+        hint = "请先选择作用域名";
+      } else if (disabled) {
+        hint = "当前作用域名未匹配到 DDNS 托管域名，无法变更同步状态";
+      } else if (managedHosts.length < hosts.length) {
+        hint = "仅同步已托管到 DDNS 的作用域名";
+      }
+      reverseProxyRuleDNSSyncField.title = hint;
+      reverseProxyRuleDNSSyncCheckbox.setAttribute("aria-label", `DNS同步：${hint}`);
+      if (!reverseProxyRuleDNSSyncTouched) {
+        reverseProxyRuleDNSSyncCheckbox.checked = !disabled;
+      }
     }
 
     function renderReverseProxyStatusBadge(container, view, tooltipTitle = "异常原因", focusable = true) {
@@ -7043,7 +7328,7 @@
       reverseProxyEmptySelection.hidden = true;
       reverseProxySiteDetail.hidden = false;
       reverseProxySelectedName.textContent = site.name || `站点 #${site.id}`;
-      reverseProxySelectedIdentity.textContent = `站点 #${site.id} · ${Math.max(0, Number(site.rule_count) || 0)} 条子域名规则`;
+      reverseProxySelectedIdentity.textContent = `${Math.max(0, Number(site.rule_count) || 0)} 条子域名规则`;
     }
 
     function createReverseProxyRuleProtectionCell(site, rule) {
@@ -7056,7 +7341,6 @@
     function renderReverseProxyRules() {
       hideProtectionTooltip();
       reverseProxyRuleList.replaceChildren();
-      reverseProxyRuleCount.textContent = `（${currentReverseProxyRules.length}）`;
       const site = reverseProxySiteByID(selectedReverseProxyID);
       if (!site) {
         return;
@@ -7376,6 +7660,33 @@
       updateReverseProxyRemoveButtons(reverseProxyListeners);
     }
 
+    function updateReverseProxyDomainCertificateDropdown(row) {
+      const domainInput = row.querySelector(".proxy-domain-name");
+      const dropdown = reverseProxyDomainCertificateDropdowns.get(row);
+      if (!domainInput || !dropdown) {
+        return;
+      }
+      const currentValue = dropdown.value;
+      const options = reverseProxyCertificateOptions(domainInput.value, 0);
+      const nextValue = currentValue && options.some((option) => option.value === currentValue)
+        ? currentValue
+        : reverseProxyPreferredCertificateValue(domainInput.value);
+      dropdown.setOptions(options, nextValue);
+      ensureReverseProxyHTTPSListenerForAutoCertificate(nextValue);
+    }
+
+    function ensureReverseProxyHTTPSListenerForAutoCertificate(value) {
+      if (value !== "auto") {
+        return;
+      }
+      const rows = Array.from(reverseProxyListeners.children);
+      const hasHTTPS = rows.some((row) => row.querySelector(".proxy-listener-protocol")?.dataset.value === "https");
+      const hasPort443 = rows.some((row) => Number(row.querySelector(".proxy-listener-port")?.value) === 443);
+      if (!hasHTTPS && !hasPort443) {
+        addReverseProxyListenerRow({ port: 443, protocol: "https" });
+      }
+    }
+
     function addReverseProxyDomainRow(binding = null) {
       const row = document.createElement("div");
       row.className = "proxy-domain-row";
@@ -7392,13 +7703,21 @@
       const certificateMount = document.createElement("div");
       certificateMount.className = "proxy-domain-certificate";
       const selectedCertificateID = Number(binding?.certificate_id) || 0;
-      createDropdown(certificateMount, {
+      const certificateOptions = reverseProxyCertificateOptions(domainInput.value, selectedCertificateID);
+      const initialCertificateValue = reverseProxyInitialCertificateValue(domainInput.value, selectedCertificateID);
+      const certificateDropdown = createDropdown(certificateMount, {
         ariaLabel: "绑定证书",
-        options: reverseProxyCertificateOptions(selectedCertificateID),
-        value: selectedCertificateID > 0 ? String(selectedCertificateID) : "",
+        options: certificateOptions,
+        value: initialCertificateValue,
         minWidth: 240,
-        onChange: () => setFormMessage(reverseProxyFormMessage, ""),
+        onChange: (value) => {
+          setFormMessage(reverseProxyFormMessage, "");
+          ensureReverseProxyHTTPSListenerForAutoCertificate(value);
+        },
       });
+      reverseProxyDomainCertificateDropdowns.set(row, certificateDropdown);
+      domainInput.addEventListener("input", () => updateReverseProxyDomainCertificateDropdown(row));
+      domainInput.addEventListener("change", () => updateReverseProxyDomainCertificateDropdown(row));
 
       const removeButton = document.createElement("button");
       removeButton.type = "button";
@@ -7424,6 +7743,7 @@
       } catch (error) {
         showToast(`加载证书或防护规则失败：${error.message}`, "error");
       }
+      await Promise.all([loadReverseProxyDDNSManagedDomains(), loadCertificateDefaultEmail()]);
       if (openDropdownInstance) {
         closeDropdown(false);
       }
@@ -7520,13 +7840,15 @@
           return { error: "站点域名不能为空。" };
         }
         const certificateText = row.querySelector(".proxy-domain-certificate")?.dataset.value || "";
-        const certificateID = certificateText ? Number(certificateText) : 0;
+        const autoCertificate = certificateText === "auto";
+        const certificateID = autoCertificate || !certificateText ? 0 : Number(certificateText);
         if (!Number.isInteger(certificateID) || certificateID < 0) {
           return { error: `域名 ${domain} 的证书无效。` };
         }
         domains.push({
           domain,
           certificate_id: certificateID,
+          auto_certificate: autoCertificate,
         });
       }
 
@@ -7559,36 +7881,99 @@
         setFormMessage(reverseProxyFormMessage, form.error);
         return;
       }
+      const autoDomains = form.payload.domains.filter((domain) => domain.auto_certificate);
+      for (const item of autoDomains) {
+        if (!reverseProxyManagedDomainForHost(item.domain)) {
+          setFormMessage(reverseProxyFormMessage, `域名 ${item.domain} 当前未匹配到已配置的 DDNS 供应商`);
+          return;
+        }
+      }
 
       submittingReverseProxy = true;
       reverseProxySubmitButton.disabled = true;
       reverseProxyCancelButton.disabled = true;
       reverseProxyCloseButton.disabled = true;
       setFormMessage(reverseProxyFormMessage, "");
+      const createdCertificates = [];
+      let siteSaved = false;
       try {
+        if (autoDomains.length > 0) {
+          const email = await ensureCertificateEmail();
+          if (!email) {
+            return;
+          }
+          const usedNames = new Set(reverseProxyCertificates
+            .map((certificate) => String(certificate.name || "").toLowerCase())
+            .filter(Boolean));
+          for (const item of autoDomains) {
+            const prepared = reverseProxyAutoCertificatePayload(item.domain, email, usedNames);
+            if (prepared.error) {
+              throw new Error(prepared.error);
+            }
+            const certificate = await request("/api/certificates", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(prepared.payload),
+            });
+            const certificateID = Number(certificate?.id);
+            if (!Number.isInteger(certificateID) || certificateID <= 0) {
+              throw new Error("自动创建证书失败：响应缺少证书 ID");
+            }
+            createdCertificates.push(certificate);
+            reverseProxyCertificates.push(certificate);
+            item.certificate_id = certificateID;
+          }
+        }
+        const payload = {
+          ...form.payload,
+          domains: form.payload.domains.map(({ domain, certificate_id }) => ({ domain, certificate_id })),
+        };
         let saved;
         let successMessage;
         if (editingReverseProxyID) {
           saved = await request(`/api/reverse-proxies/${editingReverseProxyID}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(form.payload),
+            body: JSON.stringify(payload),
           });
           successMessage = "反向代理站点已保存。";
         } else {
           saved = await request("/api/reverse-proxies", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(form.payload),
+            body: JSON.stringify(payload),
           });
           successMessage = "反向代理站点已添加并启动。";
         }
+        siteSaved = true;
         selectedReverseProxyID = saved?.id || editingReverseProxyID || selectedReverseProxyID;
         reverseProxyDialog.close();
-        showToast(successMessage);
+        showToast(createdCertificates.length > 0 ? `${successMessage} 已自动创建 ${createdCertificates.length} 张证书并开始申请。` : successMessage);
         await loadReverseProxies();
       } catch (error) {
+        const failedCleanupIDs = [];
+        if (!siteSaved && createdCertificates.length > 0) {
+          const removedIDs = new Set();
+          for (const certificate of createdCertificates) {
+            const certificateID = Number(certificate?.id);
+            if (!Number.isInteger(certificateID) || certificateID <= 0) {
+              continue;
+            }
+            try {
+              await request(`/api/certificates/${certificateID}`, { method: "DELETE" });
+              removedIDs.add(certificateID);
+            } catch {
+              failedCleanupIDs.push(certificateID);
+            }
+          }
+          if (removedIDs.size > 0) {
+            reverseProxyCertificates = reverseProxyCertificates.filter((certificate) => !removedIDs.has(Number(certificate.id)));
+          }
+        }
         showToast(error.message, "error");
+        if (failedCleanupIDs.length > 0) {
+          showToast(`自动创建的证书清理失败，请在证书管理中手动删除：${failedCleanupIDs.map((id) => `#${id}`).join("、")}`, "error", 6000);
+        }
       } finally {
         submittingReverseProxy = false;
         reverseProxySubmitButton.disabled = false;
@@ -7611,6 +7996,7 @@
           return;
         }
       }
+      await loadReverseProxyDDNSManagedDomains();
       if (openDropdownInstance) {
         closeDropdown(false);
       }
@@ -7631,6 +8017,8 @@
         reverseProxyRuleRewriteHostCheckbox.checked = Boolean(rule.rewrite_host);
         reverseProxyRuleXForwardedCheckbox.checked = rule.x_forwarded !== false;
         reverseProxyRuleInsecureSkipVerifyCheckbox.checked = Boolean(rule.insecure_skip_verify);
+        reverseProxyRuleDNSSyncTouched = true;
+        reverseProxyRuleDNSSyncCheckbox.checked = Boolean(rule.dns_sync);
         renderReverseProxyRuleDomainOptions(rule.domains || []);
       } else {
         reverseProxyRuleDialogTitle.textContent = "添加子域名规则";
@@ -7641,8 +8029,11 @@
         reverseProxyRuleRewriteHostCheckbox.checked = true;
         reverseProxyRuleXForwardedCheckbox.checked = true;
         reverseProxyRuleInsecureSkipVerifyCheckbox.checked = false;
+        reverseProxyRuleDNSSyncTouched = false;
+        reverseProxyRuleDNSSyncCheckbox.checked = false;
         renderReverseProxyRuleDomainOptions();
       }
+      updateReverseProxyRuleDNSSyncAvailability();
       renderReverseProxyRuleProtectionPicker();
       reverseProxyRuleDialog.showModal();
       reverseProxyRuleSubdomainInput.focus();
@@ -7680,6 +8071,7 @@
           rewrite_host: reverseProxyRuleRewriteHostCheckbox.checked,
           x_forwarded: reverseProxyRuleXForwardedCheckbox.checked,
           insecure_skip_verify: reverseProxyRuleInsecureSkipVerifyCheckbox.checked,
+          dns_sync: reverseProxyRuleDNSSyncCheckbox.checked,
           protection_rule_ids: [...reverseProxyRuleProtectionIDs],
         },
       };
@@ -7706,16 +8098,17 @@
       reverseProxyRuleCloseButton.disabled = true;
       setFormMessage(reverseProxyRuleFormMessage, "");
       try {
+        let saved;
         let successMessage;
         if (editingReverseProxyRuleID) {
-          await request(`/api/reverse-proxies/${site.id}/rules/${editingReverseProxyRuleID}`, {
+          saved = await request(`/api/reverse-proxies/${site.id}/rules/${editingReverseProxyRuleID}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(form.payload),
           });
           successMessage = "子域名规则已保存。";
         } else {
-          await request(`/api/reverse-proxies/${site.id}/rules`, {
+          saved = await request(`/api/reverse-proxies/${site.id}/rules`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(form.payload),
@@ -7723,7 +8116,11 @@
           successMessage = "子域名规则已添加。";
         }
         reverseProxyRuleDialog.close();
-        showToast(successMessage);
+        if (saved?.dns_sync_warning) {
+          showToast(`规则已保存，但 DNS 同步未完全成功：${saved.dns_sync_warning}`, "error", 6000);
+        } else {
+          showToast(successMessage);
+        }
         await loadReverseProxies();
       } catch (error) {
         showToast(error.message, "error");
@@ -8315,6 +8712,7 @@
     async function openCertificateDialog(certificate = null) {
       await loadCertificateDNSProviders();
       await loadCertificateDDNSProviders();
+      await loadCertificateDefaultEmail();
       editingCertificateID = certificate ? certificate.id : null;
       editingCertificateDDNSProviderID = Number(certificate?.ddns_provider_id) || 0;
       editingCertificateDNSProvider = certificate && !editingCertificateDDNSProviderID ? (certificate.dns_provider || "") : "";
@@ -8345,6 +8743,7 @@
         certificateDialogTitle.textContent = "添加证书";
         certificateDialogHint.textContent = "保存后自动开始申请。泛域名必须使用 DNS-01 校验。";
         certificateSubmitButton.textContent = "保存并申请";
+        certificateEmailInput.value = certificateDefaultEmail;
         certificateEnvironmentDropdown.setValue("production", false);
         certificateChallengeDropdown.setValue("auto", false);
         certificateDNSProviderDropdown.setValue(certificateProviders[0]?.id || "", false);
@@ -10642,6 +11041,55 @@
       }
     });
 
+    certificateEmailDialogForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const email = certificateEmailDialogInput.value.trim();
+      if (!email) {
+        setFormMessage(certificateEmailDialogMessage, "请输入邮箱地址。");
+        certificateEmailDialogInput.focus();
+        return;
+      }
+      submittingCertificateEmail = true;
+      certificateEmailDialogSubmitButton.disabled = true;
+      certificateEmailDialogCancelButton.disabled = true;
+      certificateEmailDialogCloseButton.disabled = true;
+      setFormMessage(certificateEmailDialogMessage, "");
+      try {
+        const saved = await saveCertificateDefaultEmail(email);
+        closeCertificateEmailDialog(saved);
+      } catch (error) {
+        setFormMessage(certificateEmailDialogMessage, error.message);
+      } finally {
+        submittingCertificateEmail = false;
+        certificateEmailDialogSubmitButton.disabled = false;
+        certificateEmailDialogCancelButton.disabled = false;
+        certificateEmailDialogCloseButton.disabled = false;
+      }
+    });
+    certificateEmailDialogCancelButton.addEventListener("click", () => {
+      if (!submittingCertificateEmail) {
+        closeCertificateEmailDialog(null);
+      }
+    });
+    certificateEmailDialogCloseButton.addEventListener("click", () => {
+      if (!submittingCertificateEmail) {
+        closeCertificateEmailDialog(null);
+      }
+    });
+    certificateEmailDialog.addEventListener("click", (event) => {
+      if (event.target === certificateEmailDialog && !submittingCertificateEmail) {
+        closeCertificateEmailDialog(null);
+      }
+    });
+    certificateEmailDialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      if (!submittingCertificateEmail) {
+        closeCertificateEmailDialog(null);
+      }
+    });
+    certificateEmailDialog.addEventListener("close", () => resolveCertificateEmail(null));
+    certificateEmailDialogInput.addEventListener("input", () => setFormMessage(certificateEmailDialogMessage, ""));
+
     confirmOkButton.addEventListener("click", () => closeConfirmDialog(true));
     confirmCancelButton.addEventListener("click", () => closeConfirmDialog(false));
     confirmCloseButton.addEventListener("click", () => closeConfirmDialog(false));
@@ -10812,6 +11260,11 @@
     });
     reverseProxyRuleForm.addEventListener("input", () => setFormMessage(reverseProxyRuleFormMessage, ""));
     reverseProxyRuleForm.addEventListener("change", () => setFormMessage(reverseProxyRuleFormMessage, ""));
+    reverseProxyRuleSubdomainInput.addEventListener("input", updateReverseProxyRuleDNSSyncAvailability);
+    reverseProxyRuleDomains.addEventListener("change", updateReverseProxyRuleDNSSyncAvailability);
+    reverseProxyRuleDNSSyncCheckbox.addEventListener("change", () => {
+      reverseProxyRuleDNSSyncTouched = true;
+    });
     refreshCertificatesButton.addEventListener("click", () => loadCertificates());
     addCertificateButton.addEventListener("click", () => openCertificateDialog());
     certificateCancelButton.addEventListener("click", closeCertificateDialog);

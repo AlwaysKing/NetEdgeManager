@@ -59,7 +59,13 @@ func (server *Server) handleReverseProxy(writer http.ResponseWriter, request *ht
 			server.updateReverseProxy(writer, request, siteID)
 			return
 		}
-		if err := server.proxyManager.Delete(siteID); err != nil {
+		server.opsMu.Lock()
+		err := server.proxyManager.Delete(siteID)
+		if err == nil {
+			server.reconcileReverseProxyDDNSSync()
+		}
+		server.opsMu.Unlock()
+		if err != nil {
 			writeReverseProxyError(writer, err)
 			return
 		}
@@ -104,7 +110,13 @@ func (server *Server) handleReverseProxy(writer http.ResponseWriter, request *ht
 		server.updateReverseProxyRule(writer, request, siteID, ruleID)
 		return
 	}
-	if err := server.proxyManager.DeleteRule(siteID, ruleID); err != nil {
+	server.opsMu.Lock()
+	err = server.proxyManager.DeleteRule(siteID, ruleID)
+	if err == nil {
+		server.reconcileReverseProxyDDNSSync()
+	}
+	server.opsMu.Unlock()
+	if err != nil {
 		writeReverseProxyError(writer, err)
 		return
 	}
@@ -162,6 +174,7 @@ func (server *Server) updateReverseProxy(writer http.ResponseWriter, request *ht
 		writeReverseProxyError(writer, err)
 		return
 	}
+	server.reconcileReverseProxyDDNSSync()
 	writeJSON(writer, http.StatusOK, view)
 }
 
@@ -181,6 +194,7 @@ func (server *Server) createReverseProxyRule(writer http.ResponseWriter, request
 		writeReverseProxyError(writer, err)
 		return
 	}
+	view.DNSSyncWarning = strings.Join(server.reconcileReverseProxyDDNSSync(), "；")
 	writeJSON(writer, http.StatusCreated, view)
 }
 
@@ -211,6 +225,7 @@ func (server *Server) updateReverseProxyRule(
 		writeReverseProxyError(writer, err)
 		return
 	}
+	view.DNSSyncWarning = strings.Join(server.reconcileReverseProxyDDNSSync(), "；")
 	writeJSON(writer, http.StatusOK, view)
 }
 

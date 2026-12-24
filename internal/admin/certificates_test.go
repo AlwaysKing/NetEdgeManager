@@ -24,6 +24,8 @@ type fakeCertificateManager struct {
 	issueID      int
 	downloadID   int
 	deleteID     int
+	defaultEmail string
+	setEmail     string
 	downloadFile string
 	downloadBody []byte
 	err          error
@@ -79,6 +81,19 @@ func (fake *fakeCertificateManager) DNSProviders() []certmanager.DNSProviderOpti
 	return append([]certmanager.DNSProviderOption(nil), fake.providers...)
 }
 
+func (fake *fakeCertificateManager) DefaultEmail() string {
+	return fake.defaultEmail
+}
+
+func (fake *fakeCertificateManager) SetDefaultEmail(email string) error {
+	fake.setEmail = email
+	if fake.err != nil {
+		return fake.err
+	}
+	fake.defaultEmail = email
+	return nil
+}
+
 func serveCertificateRequest(server *Server, method string, path string, payload any) *httptest.ResponseRecorder {
 	var body *bytes.Reader
 	if payload != nil {
@@ -105,6 +120,7 @@ func TestCertificateAPI(t *testing.T) {
 			Status:  certmanager.StatusValid,
 		}},
 		providers:    []certmanager.DNSProviderOption{{ID: certmanager.DNSProviderCloudflare, Name: "Cloudflare"}},
+		defaultEmail: "saved@example.com",
 		downloadFile: "主站.zip",
 		downloadBody: []byte("zip-content"),
 	}
@@ -125,6 +141,15 @@ func TestCertificateAPI(t *testing.T) {
 	providerResponse := serveCertificateRequest(server, http.MethodGet, "/api/certificates/dns-providers", nil)
 	if providerResponse.Code != http.StatusOK {
 		t.Fatalf("GET providers status = %d, body = %s", providerResponse.Code, providerResponse.Body.String())
+	}
+
+	emailResponse := serveCertificateRequest(server, http.MethodGet, "/api/certificate-email", nil)
+	if emailResponse.Code != http.StatusOK || !json.Valid(emailResponse.Body.Bytes()) {
+		t.Fatalf("GET certificate email status = %d, body = %s", emailResponse.Code, emailResponse.Body.String())
+	}
+	emailPostResponse := serveCertificateRequest(server, http.MethodPost, "/api/certificate-email", map[string]any{"email": "admin@example.com"})
+	if emailPostResponse.Code != http.StatusOK || fake.setEmail != "admin@example.com" {
+		t.Fatalf("POST certificate email status = %d, email = %q, body = %s", emailPostResponse.Code, fake.setEmail, emailPostResponse.Body.String())
 	}
 
 	createResponse := serveCertificateRequest(server, http.MethodPost, "/api/certificates", map[string]any{

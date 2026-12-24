@@ -43,6 +43,7 @@ const (
 	maxDomainsPerCertificate = 100
 	maxRenewBefore           = 30 * 24 * time.Hour
 	maxConcurrentIssues      = 2
+	defaultEmailSettingKey   = "default_email"
 )
 
 // Manager 管理 Let's Encrypt 证书配置、申请、续签和状态。
@@ -52,6 +53,7 @@ type Manager struct {
 	logger            *slog.Logger
 	portOwner         func(int) string
 	autoManage        bool
+	defaultEmail      string
 	issueSem          chan struct{}
 	dnsProviderSource DNSProviderSource
 
@@ -138,6 +140,10 @@ func newManager(database *sql.DB, configDir string, logger *slog.Logger, portOwn
 	if err != nil {
 		return nil, err
 	}
+	defaultEmail, err := loadCertificateSetting(database, defaultEmailSettingKey)
+	if err != nil {
+		return nil, err
+	}
 	nextID, idChanged, err := assignCertificateIDs(certificates)
 	if err != nil {
 		return nil, err
@@ -149,6 +155,7 @@ func newManager(database *sql.DB, configDir string, logger *slog.Logger, portOwn
 		logger:            logger,
 		portOwner:         portOwner,
 		autoManage:        autoManage,
+		defaultEmail:      defaultEmail,
 		issueSem:          make(chan struct{}, maxConcurrentIssues),
 		dnsProviderSource: firstDNSProviderSource(dnsSources),
 		certificates:      certificates,
@@ -345,6 +352,42 @@ func (manager *Manager) DNSProviders() []DNSProviderOption {
 	return DNSProviders()
 }
 
+// DefaultEmail 返回自动创建证书时复用的默认邮箱。
+func (manager *Manager) DefaultEmail() string {
+	manager.mu.RLock()
+	defer manager.mu.RUnlock()
+	return manager.defaultEmail
+}
+
+// SetDefaultEmail 保存自动创建证书时复用的默认邮箱。
+func (manager *Manager) SetDefaultEmail(email string) error {
+	normalized, err := normalizeCertificateEmail(email)
+	if err != nil {
+		return err
+	}
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+	if manager.closed {
+		return errors.New("证书管理器已关闭")
+	}
+	if err := saveCertificateSetting(manager.database, defaultEmailSettingKey, normalized); err != nil {
+		return err
+	}
+	manager.defaultEmail = normalized
+	return nil
+}
+
+func (manager *Manager) rememberDefaultEmailLocked(email string) {
+	if email == "" || email == manager.defaultEmail {
+		return
+	}
+	if err := saveCertificateSetting(manager.database, defaultEmailSettingKey, email); err != nil {
+		manager.logger.Error("保存证书默认邮箱失败", "error", err)
+		return
+	}
+	manager.defaultEmail = email
+}
+
 // Create 保存新证书配置并开始自动申请。
 func (manager *Manager) Create(input CertificateInput) (CertificateView, error) {
 	certificate := Certificate{
@@ -386,6 +429,7 @@ func (manager *Manager) Create(input CertificateInput) (CertificateView, error) 
 		manager.mu.Unlock()
 		return CertificateView{}, err
 	}
+	manager.rememberDefaultEmailLocked(certificate.Email)
 	manager.certificates = append(manager.certificates, certificate)
 	manager.storageDirNames[certificate.ID] = certificate.Name
 	manager.mu.Unlock()
@@ -500,6 +544,7 @@ func (manager *Manager) Update(id int, patch CertificatePatch) (CertificateView,
 		manager.mu.Unlock()
 		return CertificateView{}, err
 	}
+	manager.rememberDefaultEmailLocked(updated.Email)
 	manager.certificates = nextCertificates
 	manager.storageDirNames[id] = newDirName
 	manager.mu.Unlock()
@@ -1365,13 +1410,9 @@ func normalizeCertificate(certificate *Certificate) error {
 		return err
 	}
 
-	email := strings.TrimSpace(certificate.Email)
-	if email == "" {
-		return validationError("邮箱不能为空")
-	}
-	parsed, err := mail.ParseAddress(email)
-	if err != nil || parsed.Address != email || !strings.Contains(email, "@") {
-		return validationError("邮箱格式不正确")
+	email, err := normalizeCertificateEmail(certificate.Email)
+	if err != nil {
+		return err
 	}
 	certificate.Email = email
 
@@ -1437,6 +1478,18 @@ func normalizeCertificate(certificate *Certificate) error {
 		certificate.DNSConfig = nil
 	}
 	return nil
+}
+
+func normalizeCertificateEmail(input string) (string, error) {
+	email := strings.TrimSpace(input)
+	if email == "" {
+		return "", validationError("邮箱不能为空")
+	}
+	parsed, err := mail.ParseAddress(email)
+	if err != nil || parsed.Address != email || !strings.Contains(email, "@") {
+		return "", validationError("邮箱格式不正确")
+	}
+	return email, nil
 }
 
 func validateCertificateDirectoryName(name string) error {

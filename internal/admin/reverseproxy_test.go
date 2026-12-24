@@ -115,6 +115,7 @@ func (fake *fakeReverseProxyManager) CreateRule(
 			Disabled:          input.Disabled,
 			RewriteHost:       input.RewriteHost,
 			XForwarded:        input.XForwarded,
+			DNSSync:           input.DNSSync,
 			ProtectionRuleIDs: append([]int(nil), input.ProtectionRuleIDs...),
 		},
 		Status: reverseproxy.StatusRunning,
@@ -132,8 +133,12 @@ func (fake *fakeReverseProxyManager) UpdateRule(
 	if fake.updateRuleErr != nil {
 		return reverseproxy.RuleView{}, fake.updateRuleErr
 	}
+	dnsSync := false
+	if patch.DNSSync != nil {
+		dnsSync = *patch.DNSSync
+	}
 	return reverseproxy.RuleView{
-		ProxyRule: reverseproxy.ProxyRule{ID: ruleID, SiteID: siteID, Subdomain: "updated"},
+		ProxyRule: reverseproxy.ProxyRule{ID: ruleID, SiteID: siteID, Subdomain: "updated", DNSSync: dnsSync},
 		Status:    reverseproxy.StatusRunning,
 	}, nil
 }
@@ -259,6 +264,7 @@ func TestReverseProxySiteAndRuleAPI(t *testing.T) {
 		"rewrite_host":         true,
 		"x_forwarded":          false,
 		"insecure_skip_verify": true,
+		"dns_sync":             true,
 		"protection_rule_ids":  []int{2, 0},
 	})
 	if createRuleResponse.Code != http.StatusCreated {
@@ -271,6 +277,7 @@ func TestReverseProxySiteAndRuleAPI(t *testing.T) {
 		fake.createRuleInput.XForwarded == nil ||
 		*fake.createRuleInput.XForwarded ||
 		!fake.createRuleInput.InsecureSkipVerify ||
+		!fake.createRuleInput.DNSSync ||
 		len(fake.createRuleInput.ProtectionRuleIDs) != 2 {
 		t.Fatalf("create rule input = site %d %#v", fake.createRuleSiteID, fake.createRuleInput)
 	}
@@ -281,6 +288,7 @@ func TestReverseProxySiteAndRuleAPI(t *testing.T) {
 		"rewrite_host":         true,
 		"x_forwarded":          true,
 		"insecure_skip_verify": true,
+		"dns_sync":             true,
 	})
 	if updateRuleResponse.Code != http.StatusOK {
 		t.Fatalf("PATCH rule status = %d, body = %s", updateRuleResponse.Code, updateRuleResponse.Body.String())
@@ -296,7 +304,9 @@ func TestReverseProxySiteAndRuleAPI(t *testing.T) {
 		fake.updateRulePatch.XForwarded == nil ||
 		!*fake.updateRulePatch.XForwarded ||
 		fake.updateRulePatch.InsecureSkipVerify == nil ||
-		!*fake.updateRulePatch.InsecureSkipVerify {
+		!*fake.updateRulePatch.InsecureSkipVerify ||
+		fake.updateRulePatch.DNSSync == nil ||
+		!*fake.updateRulePatch.DNSSync {
 		t.Fatalf("update rule patch = site %d rule %d %#v", fake.updateRuleSiteID, fake.updateRuleID, fake.updateRulePatch)
 	}
 

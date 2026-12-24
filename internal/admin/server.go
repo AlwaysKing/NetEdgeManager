@@ -41,6 +41,8 @@ type certificateManager interface {
 	Issue(int) (certmanager.CertificateView, error)
 	Download(int) (string, []byte, error)
 	DNSProviders() []certmanager.DNSProviderOption
+	DefaultEmail() string
+	SetDefaultEmail(string) error
 }
 
 type reverseProxyManager interface {
@@ -204,6 +206,7 @@ func (server *Server) routes() http.Handler {
 	mux.HandleFunc("/api/rules/", server.handleRule)
 	mux.HandleFunc("/api/records", server.handleRecords)
 	mux.HandleFunc("/api/certificates/dns-providers", server.handleCertificateDNSProviders)
+	mux.HandleFunc("/api/certificate-email", server.handleCertificateEmail)
 	mux.HandleFunc("/api/certificates", server.handleCertificates)
 	mux.HandleFunc("/api/certificates/", server.handleCertificate)
 	mux.HandleFunc("/api/reverse-proxies", server.handleReverseProxies)

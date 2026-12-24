@@ -34,6 +34,11 @@ func ensureCertificateSchema(database *sql.DB) error {
 			data TEXT NOT NULL,
 			updated_at INTEGER NOT NULL
 		)`,
+		`CREATE TABLE IF NOT EXISTS certificate_settings (
+			key TEXT PRIMARY KEY,
+			value TEXT NOT NULL,
+			updated_at INTEGER NOT NULL
+		)`,
 	}
 	for _, statement := range statements {
 		if _, err := database.Exec(statement); err != nil {
@@ -126,6 +131,32 @@ func saveACMEAccountToDB(ctx context.Context, database *sql.DB, accountKey strin
 	)
 	if err != nil {
 		return fmt.Errorf("保存 ACME 账户失败: %w", err)
+	}
+	return nil
+}
+
+func loadCertificateSetting(database *sql.DB, key string) (string, error) {
+	var value string
+	err := database.QueryRow(`SELECT value FROM certificate_settings WHERE key = ?`, key).Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("读取证书设置 %s 失败: %w", key, err)
+	}
+	return value, nil
+}
+
+func saveCertificateSetting(database *sql.DB, key string, value string) error {
+	_, err := database.Exec(
+		`INSERT INTO certificate_settings (key, value, updated_at) VALUES (?, ?, ?)
+		 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+		key,
+		value,
+		time.Now().UnixMilli(),
+	)
+	if err != nil {
+		return fmt.Errorf("保存证书设置 %s 失败: %w", key, err)
 	}
 	return nil
 }

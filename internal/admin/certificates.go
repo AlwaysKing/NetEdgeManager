@@ -44,6 +44,33 @@ func (server *Server) handleCertificateDNSProviders(writer http.ResponseWriter, 
 	writeJSON(writer, http.StatusOK, server.certManager.DNSProviders())
 }
 
+func (server *Server) handleCertificateEmail(writer http.ResponseWriter, request *http.Request) {
+	writer.Header().Set("Cache-Control", "no-store")
+	if server.certManager == nil {
+		writeError(writer, http.StatusServiceUnavailable, "证书管理尚未初始化")
+		return
+	}
+	switch request.Method {
+	case http.MethodGet:
+		writeJSON(writer, http.StatusOK, map[string]string{"email": server.certManager.DefaultEmail()})
+	case http.MethodPost:
+		var input struct {
+			Email string `json:"email"`
+		}
+		if !decodeJSONBody(writer, request, "证书邮箱", &input) {
+			return
+		}
+		if err := server.certManager.SetDefaultEmail(input.Email); err != nil {
+			writeCertificateError(writer, err)
+			return
+		}
+		writeJSON(writer, http.StatusOK, map[string]string{"email": strings.TrimSpace(input.Email)})
+	default:
+		writer.Header().Set("Allow", http.MethodGet+", "+http.MethodPost)
+		writeError(writer, http.StatusMethodNotAllowed, "不支持的请求方法")
+	}
+}
+
 func (server *Server) handleCertificate(writer http.ResponseWriter, request *http.Request) {
 	writer.Header().Set("Cache-Control", "no-store")
 	if server.certManager == nil {

@@ -160,6 +160,7 @@ type ProxyRule struct {
 	RewriteHost        bool      `json:"rewrite_host,omitempty"`
 	XForwarded         *bool     `json:"x_forwarded,omitempty"`
 	InsecureSkipVerify bool      `json:"insecure_skip_verify,omitempty"`
+	DNSSync            bool      `json:"dns_sync,omitempty"`
 	ProtectionRuleIDs  []int     `json:"protection_rule_ids,omitempty"`
 	CreatedAt          time.Time `json:"created_at"`
 	UpdatedAt          time.Time `json:"updated_at"`
@@ -174,6 +175,7 @@ type RuleInput struct {
 	RewriteHost        bool     `json:"rewrite_host,omitempty"`
 	XForwarded         *bool    `json:"x_forwarded,omitempty"`
 	InsecureSkipVerify bool     `json:"insecure_skip_verify,omitempty"`
+	DNSSync            bool     `json:"dns_sync,omitempty"`
 	ProtectionRuleIDs  []int    `json:"protection_rule_ids,omitempty"`
 }
 
@@ -186,6 +188,7 @@ type RulePatch struct {
 	RewriteHost        *bool     `json:"rewrite_host"`
 	XForwarded         *bool     `json:"x_forwarded"`
 	InsecureSkipVerify *bool     `json:"insecure_skip_verify"`
+	DNSSync            *bool     `json:"dns_sync"`
 	ProtectionRuleIDs  *[]int    `json:"protection_rule_ids"`
 }
 
@@ -198,14 +201,21 @@ func (patch RulePatch) Empty() bool {
 		patch.RewriteHost == nil &&
 		patch.XForwarded == nil &&
 		patch.InsecureSkipVerify == nil &&
+		patch.DNSSync == nil &&
 		patch.ProtectionRuleIDs == nil
 }
 
 // RuleView 描述管理页面展示的子域名规则及运行状态。
 type RuleView struct {
 	ProxyRule
-	Status        string `json:"status"`
-	StatusMessage string `json:"status_message,omitempty"`
+	Status         string `json:"status"`
+	StatusMessage  string `json:"status_message,omitempty"`
+	DNSSyncWarning string `json:"dns_sync_warning,omitempty"`
+}
+
+// EffectiveHosts 返回规则在所有作用域名下生成的完整主机名。
+func (rule ProxyRule) EffectiveHosts() []string {
+	return ruleEffectiveHosts(rule)
 }
 
 type siteRuntime struct {

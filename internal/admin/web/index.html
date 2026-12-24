@@ -3921,11 +3921,11 @@
             <input id="reverseproxy-rule-x-forwarded" type="checkbox">
             <span>X-Forwarded</span>
           </label>
-          <label class="checkbox-inline" title="跳过上游 HTTPS 证书校验，仅用于自签名证书">
+          <label class="checkbox-inline">
             <input id="reverseproxy-rule-insecure-skip-verify" type="checkbox">
             <span>不验证上游证书</span>
           </label>
-          <label id="reverseproxy-rule-dns-sync-field" class="checkbox-inline is-disabled" title="当前作用域名未匹配到 DDNS 托管域名">
+          <label id="reverseproxy-rule-dns-sync-field" class="checkbox-inline is-disabled">
             <input id="reverseproxy-rule-dns-sync" type="checkbox" disabled>
             <span>DNS同步</span>
           </label>
@@ -4600,6 +4600,10 @@
     for (const dialog of document.querySelectorAll("dialog")) {
       dialog.addEventListener("close", () => {
         dialog.querySelector(".dialog-toast-container")?.remove();
+        hideProtectionTooltip();
+        if (protectionTooltip.parentElement === dialog) {
+          document.body.append(protectionTooltip);
+        }
       });
     }
 
@@ -6434,6 +6438,10 @@
       protectionTooltip.classList.remove("is-visible");
       protectionTooltip.style.left = "0px";
       protectionTooltip.style.top = "0px";
+      const tooltipHost = trigger.closest("dialog[open]") || document.body;
+      if (protectionTooltip.parentElement !== tooltipHost) {
+        tooltipHost.append(protectionTooltip);
+      }
       const triggerRect = trigger.getBoundingClientRect();
       const tooltipRect = protectionTooltip.getBoundingClientRect();
       let left = triggerRect.left;
@@ -6488,6 +6496,24 @@
       trigger.addEventListener("mouseleave", hideProtectionTooltip);
       trigger.addEventListener("focus", show);
       trigger.addEventListener("blur", hideProtectionTooltip);
+    }
+
+    function attachCheckboxTooltip(label, content) {
+      const checkbox = label?.querySelector('input[type="checkbox"]');
+      if (!label || !checkbox) {
+        return;
+      }
+      checkbox.setAttribute("aria-describedby", "protection-tooltip");
+      const show = () => {
+        const value = typeof content === "function" ? content() : content;
+        if (value?.title && value?.detail) {
+          showRecordDetailTooltip(label, value.title, value.detail);
+        }
+      };
+      label.addEventListener("mouseenter", show);
+      label.addEventListener("mouseleave", hideProtectionTooltip);
+      checkbox.addEventListener("focus", show);
+      checkbox.addEventListener("blur", hideProtectionTooltip);
     }
 
     function attachProtectionTooltip(trigger, tooltipTitle, entries) {
@@ -7055,7 +7081,7 @@
       } else if (managedHosts.length < hosts.length) {
         hint = "仅同步已托管到 DDNS 的作用域名";
       }
-      reverseProxyRuleDNSSyncField.title = hint;
+      reverseProxyRuleDNSSyncField.dataset.tooltipDetail = hint;
       reverseProxyRuleDNSSyncCheckbox.setAttribute("aria-label", `DNS同步：${hint}`);
       if (!reverseProxyRuleDNSSyncTouched) {
         reverseProxyRuleDNSSyncCheckbox.checked = !disabled;
@@ -8026,7 +8052,7 @@
         reverseProxyRuleSubmitButton.textContent = "添加规则";
         reverseProxyRuleSubdomainInput.value = "";
         reverseProxyRuleUpstreamInput.value = "";
-        reverseProxyRuleRewriteHostCheckbox.checked = true;
+        reverseProxyRuleRewriteHostCheckbox.checked = false;
         reverseProxyRuleXForwardedCheckbox.checked = true;
         reverseProxyRuleInsecureSkipVerifyCheckbox.checked = false;
         reverseProxyRuleDNSSyncTouched = false;
@@ -11265,6 +11291,18 @@
     reverseProxyRuleDNSSyncCheckbox.addEventListener("change", () => {
       reverseProxyRuleDNSSyncTouched = true;
     });
+    attachCheckboxTooltip(reverseProxyRuleRewriteHostCheckbox.closest("label"), {
+      title: "HOST重写",
+      detail: "勾选：将客户端请求中的 Host 修改为上游地址；不勾选：保留客户端请求中的原始 Host。",
+    });
+    attachCheckboxTooltip(reverseProxyRuleInsecureSkipVerifyCheckbox.closest("label"), {
+      title: "不验证上游证书",
+      detail: "勾选：跳过上游 HTTPS 证书校验，仅用于自签名证书；不勾选：正常校验上游证书与域名。",
+    });
+    attachCheckboxTooltip(reverseProxyRuleDNSSyncField, () => ({
+      title: "DNS同步",
+      detail: reverseProxyRuleDNSSyncField.dataset.tooltipDetail || "勾选后自动创建并同步动态 A 记录",
+    }));
     refreshCertificatesButton.addEventListener("click", () => loadCertificates());
     addCertificateButton.addEventListener("click", () => openCertificateDialog());
     certificateCancelButton.addEventListener("click", closeCertificateDialog);

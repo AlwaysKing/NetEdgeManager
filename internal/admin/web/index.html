@@ -1866,7 +1866,7 @@
     }
 
     .proxy-rules-table th:nth-child(1) {
-      width: 76px;
+      width: 136px;
     }
 
     .proxy-rules-table th:nth-child(2) {
@@ -1878,7 +1878,7 @@
     }
 
     .proxy-rules-table th:nth-child(4) {
-      width: 112px;
+      width: 136px;
     }
 
     .proxy-rules-table th:nth-child(5) {
@@ -1895,8 +1895,19 @@
     }
 
     .proxy-rules-table td:first-child code {
-      white-space: normal;
-      overflow-wrap: anywhere;
+      display: block;
+      padding: 0;
+      overflow: hidden;
+      border-radius: 0;
+      background: transparent;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .proxy-rules-table td:nth-child(2) .condition-chip {
+      padding: 0;
+      border-radius: 0;
+      background: transparent;
     }
 
     .proxy-rules-table td:nth-child(3) {
@@ -1905,6 +1916,9 @@
 
     .proxy-rules-table td:nth-child(3) code {
       display: inline;
+      padding: 0;
+      border-radius: 0;
+      background: transparent;
       white-space: normal;
       overflow-wrap: anywhere;
       word-break: break-word;
@@ -8012,6 +8026,7 @@
         const subdomainCell = document.createElement("td");
         const subdomainCode = document.createElement("code");
         subdomainCode.textContent = reverseProxyPatternLabel(rule.subdomain);
+        subdomainCode.title = subdomainCode.textContent;
         subdomainCell.append(subdomainCode);
         row.append(subdomainCell);
 

@@ -76,22 +76,24 @@ type ddnsManager interface {
 
 // Server 提供内嵌管理页面和规则管理 API。
 type Server struct {
-	manager                *forward.Manager
-	database               *forward.Database
-	certManager            certificateManager
-	proxyManager           reverseProxyManager
-	ddnsManager            ddnsManager
-	accessAuthManager      *authgate.Manager
-	configPath             string
-	adminPort              int
-	activePort             int
-	adminProtectionRuleIDs []int
-	adminPasswordHash      string
-	persistentSessions     bool
-	logger                 *slog.Logger
+	manager              *forward.Manager
+	database             *forward.Database
+	certManager          certificateManager
+	proxyManager         reverseProxyManager
+	ddnsManager          ddnsManager
+	accessAuthManager    *authgate.Manager
+	configPath           string
+	adminPort            int
+	activePort           int
+	adminPasswordHash    string
+	persistentSessions   bool
+	adminLoginProtection forward.AdminLoginProtectionConfig
+	loginGuard           adminLoginGuard
+	logger               *slog.Logger
 
 	configMu      sync.RWMutex
 	opsMu         sync.Mutex
+	loginMu       sync.Mutex
 	geoIPUpdateMu sync.Mutex
 	geoIPEnsurer  func(context.Context, string) (*geoip.DB, error)
 	geoIPUpdater  func(context.Context, string) (*geoip.DB, error)
@@ -111,17 +113,21 @@ func NewServer(manager *forward.Manager, database *forward.Database, config forw
 	if database != nil {
 		configPath = database.Path()
 	}
+	loginProtection := config.AdminLoginProtection
+	if err := forward.NormalizeAndValidateAdminLoginProtection(&loginProtection); err != nil {
+		loginProtection = forward.DefaultAdminLoginProtectionConfig()
+	}
 	server := &Server{
-		manager:                manager,
-		database:               database,
-		configPath:             configPath,
-		adminPort:              config.AdminPort,
-		activePort:             config.AdminPort,
-		adminProtectionRuleIDs: append([]int(nil), config.AdminProtectionRuleIDs...),
-		adminPasswordHash:      config.AdminPasswordHash,
-		persistentSessions:     config.PersistentSessions,
-		sessions:               newSessionStore(database, logger),
-		logger:                 logger,
+		manager:              manager,
+		database:             database,
+		configPath:           configPath,
+		adminPort:            config.AdminPort,
+		activePort:           config.AdminPort,
+		adminPasswordHash:    config.AdminPasswordHash,
+		persistentSessions:   config.PersistentSessions,
+		adminLoginProtection: loginProtection,
+		sessions:             newSessionStore(database, logger),
+		logger:               logger,
 	}
 	server.geoIPEnsurer = func(ctx context.Context, path string) (*geoip.DB, error) {
 		return geoip.EnsureDatabase(ctx, server.logger, path, nil)
@@ -226,6 +232,7 @@ func (server *Server) routes() http.Handler {
 	mux.HandleFunc("/api/access-auth/users/", server.handleAccessAuthUser)
 	mux.HandleFunc("/access-auth-test/", server.handleAccessAuthTestPage)
 	mux.HandleFunc("/api/china-regions", server.handleChinaRegions)
+	mux.HandleFunc("/api/admin-login-bans", server.handleAdminLoginBans)
 	mux.HandleFunc("/api/settings", server.handleSettings)
 	mux.HandleFunc("/api/session", server.handleSession)
 	mux.HandleFunc("/api/login", server.handleLogin)
@@ -273,22 +280,31 @@ func (server *Server) handleChinaRegions(writer http.ResponseWriter, request *ht
 }
 
 type settingsResponse struct {
-	AdminPort              int    `json:"admin_port"`
-	ActiveAdminPort        int    `json:"active_admin_port"`
-	AdminProtectionRuleIDs []int  `json:"admin_protection_rule_ids"`
-	PasswordEnabled        bool   `json:"password_enabled"`
-	PersistentSessions     bool   `json:"persistent_sessions"`
-	ConfigPath             string `json:"config_path"`
-	GeoIPPath              string `json:"geoip_path"`
-	GeoIPReady             bool   `json:"geoip_ready"`
-	GeoIPDatabaseType      string `json:"geoip_database_type"`
-	GeoIPVersion           string `json:"geoip_version"`
+	AdminPort            int                                `json:"admin_port"`
+	ActiveAdminPort      int                                `json:"active_admin_port"`
+	PasswordEnabled      bool                               `json:"password_enabled"`
+	PersistentSessions   bool                               `json:"persistent_sessions"`
+	AdminLoginProtection forward.AdminLoginProtectionConfig `json:"admin_login_protection"`
+	AdminLoginBans       []AdminLoginBanView                `json:"admin_login_bans"`
+	ConfigPath           string                             `json:"config_path"`
+	GeoIPPath            string                             `json:"geoip_path"`
+	GeoIPReady           bool                               `json:"geoip_ready"`
+	GeoIPDatabaseType    string                             `json:"geoip_database_type"`
+	GeoIPVersion         string                             `json:"geoip_version"`
 }
 
-func (server *Server) adminConfigSnapshot() (int, []int, string, bool) {
+func (server *Server) adminConfigSnapshot() (
+	int,
+	string,
+	bool,
+	forward.AdminLoginProtectionConfig,
+) {
 	server.configMu.RLock()
 	defer server.configMu.RUnlock()
-	return server.adminPort, append([]int{}, server.adminProtectionRuleIDs...), server.adminPasswordHash, server.persistentSessions
+	return server.adminPort,
+		server.adminPasswordHash,
+		server.persistentSessions,
+		server.adminLoginProtection
 }
 
 func (server *Server) configuredAdminPort() int {
@@ -301,22 +317,27 @@ func (server *Server) ConfiguredAdminPort() int {
 	return server.configuredAdminPort()
 }
 
-func (server *Server) managementProtectionRuleIDs() []int {
-	_, ids, _, _ := server.adminConfigSnapshot()
-	return ids
-}
-
 func (server *Server) configuredAdminPasswordHash() string {
-	_, _, passwordHash, _ := server.adminConfigSnapshot()
+	_, passwordHash, _, _ := server.adminConfigSnapshot()
 	return passwordHash
 }
 
-func (server *Server) updateAdminConfig(port int, protectionRuleIDs []int, passwordHash string, persistentSessions bool) {
+func (server *Server) configuredAdminLoginProtection() forward.AdminLoginProtectionConfig {
+	_, _, _, config := server.adminConfigSnapshot()
+	return config
+}
+
+func (server *Server) updateAdminConfig(
+	port int,
+	passwordHash string,
+	persistentSessions bool,
+	loginProtection forward.AdminLoginProtectionConfig,
+) {
 	server.configMu.Lock()
 	server.adminPort = port
-	server.adminProtectionRuleIDs = append([]int{}, protectionRuleIDs...)
 	server.adminPasswordHash = passwordHash
 	server.persistentSessions = persistentSessions
+	server.adminLoginProtection = loginProtection
 	server.configMu.Unlock()
 }
 
@@ -346,20 +367,25 @@ func geoIPDatabaseInfo(path string) (bool, string, string) {
 }
 
 func (server *Server) settingsSnapshot() settingsResponse {
-	adminPort, protectionRuleIDs, passwordHash, persistentSessions := server.adminConfigSnapshot()
+	adminPort, passwordHash, persistentSessions, loginProtection := server.adminConfigSnapshot()
 	geoIPPath := server.geoIPPath()
 	geoIPReady, databaseType, version := geoIPDatabaseInfo(geoIPPath)
+	loginBans := []AdminLoginBanView{}
+	if loginProtection.Enabled {
+		loginBans = server.loginGuard.snapshot()
+	}
 	return settingsResponse{
-		AdminPort:              adminPort,
-		ActiveAdminPort:        server.activePort,
-		AdminProtectionRuleIDs: protectionRuleIDs,
-		PasswordEnabled:        passwordHash != "",
-		PersistentSessions:     persistentSessions,
-		ConfigPath:             server.absoluteConfigPath(),
-		GeoIPPath:              geoIPPath,
-		GeoIPReady:             geoIPReady,
-		GeoIPDatabaseType:      databaseType,
-		GeoIPVersion:           version,
+		AdminPort:            adminPort,
+		ActiveAdminPort:      server.activePort,
+		PasswordEnabled:      passwordHash != "",
+		PersistentSessions:   persistentSessions,
+		AdminLoginProtection: loginProtection,
+		AdminLoginBans:       loginBans,
+		ConfigPath:           server.absoluteConfigPath(),
+		GeoIPPath:            geoIPPath,
+		GeoIPReady:           geoIPReady,
+		GeoIPDatabaseType:    databaseType,
+		GeoIPVersion:         version,
 	}
 }
 
@@ -382,12 +408,12 @@ func (server *Server) updateSettings(writer http.ResponseWriter, request *http.R
 	decoder.DisallowUnknownFields()
 
 	var patch struct {
-		AdminPort              *int    `json:"admin_port"`
-		AdminProtectionRuleIDs *[]int  `json:"admin_protection_rule_ids"`
-		OldPassword            *string `json:"old_password"`
-		NewPassword            *string `json:"new_password"`
-		ClearPassword          *bool   `json:"clear_admin_password"`
-		PersistentSessions     *bool   `json:"persistent_sessions"`
+		AdminPort            *int                                `json:"admin_port"`
+		OldPassword          *string                             `json:"old_password"`
+		NewPassword          *string                             `json:"new_password"`
+		ClearPassword        *bool                               `json:"clear_admin_password"`
+		PersistentSessions   *bool                               `json:"persistent_sessions"`
+		AdminLoginProtection *forward.AdminLoginProtectionConfig `json:"admin_login_protection"`
 	}
 	if err := decoder.Decode(&patch); err != nil {
 		writeError(writer, http.StatusBadRequest, fmt.Sprintf("解析配置修改失败: %v", err))
@@ -398,25 +424,31 @@ func (server *Server) updateSettings(writer http.ResponseWriter, request *http.R
 		writeError(writer, http.StatusBadRequest, "请求只能包含一个 JSON 对象")
 		return
 	}
-	if patch.AdminPort == nil && patch.AdminProtectionRuleIDs == nil && patch.NewPassword == nil && patch.ClearPassword == nil && patch.PersistentSessions == nil {
+	if patch.AdminPort == nil &&
+		patch.NewPassword == nil &&
+		patch.ClearPassword == nil &&
+		patch.PersistentSessions == nil &&
+		patch.AdminLoginProtection == nil {
 		writeError(writer, http.StatusBadRequest, "至少需要提供一个要修改的配置项")
 		return
 	}
-	if patch.ClearPassword != nil && *patch.ClearPassword && patch.NewPassword != nil && *patch.NewPassword != "" {
-		writeError(writer, http.StatusBadRequest, "不能同时设置和清除访问密码")
+	if patch.ClearPassword != nil && *patch.ClearPassword {
+		writeError(writer, http.StatusBadRequest, "不允许清除访问密码，请修改为新密码")
 		return
 	}
 
 	server.opsMu.Lock()
 	defer server.opsMu.Unlock()
 
-	currentPort, currentProtectionIDs, currentPasswordHash, currentPersistentSessions := server.adminConfigSnapshot()
+	currentPort,
+		currentPasswordHash,
+		currentPersistentSessions,
+		currentLoginProtection := server.adminConfigSnapshot()
 	nextPort := currentPort
-	nextProtectionIDs := append([]int{}, currentProtectionIDs...)
 	nextPasswordHash := currentPasswordHash
 	nextPersistentSessions := currentPersistentSessions
-	passwordChangeRequested := (patch.NewPassword != nil && *patch.NewPassword != "") ||
-		(patch.ClearPassword != nil && *patch.ClearPassword)
+	nextLoginProtection := currentLoginProtection
+	passwordChangeRequested := patch.NewPassword != nil && *patch.NewPassword != ""
 
 	if patch.AdminPort != nil {
 		nextPort = *patch.AdminPort
@@ -425,15 +457,15 @@ func (server *Server) updateSettings(writer http.ResponseWriter, request *http.R
 			return
 		}
 	}
-	if patch.AdminProtectionRuleIDs != nil {
-		nextProtectionIDs = append([]int{}, (*patch.AdminProtectionRuleIDs)...)
-		if err := server.validateAdminProtectionRuleIDs(nextProtectionIDs); err != nil {
-			writeError(writer, http.StatusBadRequest, err.Error())
-			return
-		}
-	}
 	if patch.PersistentSessions != nil {
 		nextPersistentSessions = *patch.PersistentSessions
+	}
+	if patch.AdminLoginProtection != nil {
+		nextLoginProtection = *patch.AdminLoginProtection
+		if err := forward.NormalizeAndValidateAdminLoginProtection(&nextLoginProtection); err != nil {
+			writeError(writer, http.StatusBadRequest, fmt.Sprintf("管理面板登录保护无效: %v", err))
+			return
+		}
 	}
 	if passwordChangeRequested && currentPasswordHash != "" {
 		oldPassword := ""
@@ -444,9 +476,6 @@ func (server *Server) updateSettings(writer http.ResponseWriter, request *http.R
 			writeError(writer, http.StatusUnauthorized, "旧密码不正确")
 			return
 		}
-	}
-	if patch.ClearPassword != nil && *patch.ClearPassword {
-		nextPasswordHash = ""
 	}
 	if patch.NewPassword != nil && *patch.NewPassword != "" {
 		passwordHash, err := forward.HashAdminPassword(*patch.NewPassword)
@@ -477,19 +506,31 @@ func (server *Server) updateSettings(writer http.ResponseWriter, request *http.R
 			}
 		}
 	}
-	if err := server.saveConfigurationWithAdminSettings(nextPort, nextProtectionIDs, nextPasswordHash, nextPersistentSessions); err != nil {
+	if err := server.saveConfigurationWithAdminSettings(
+		nextPort,
+		nextPasswordHash,
+		nextPersistentSessions,
+		nextLoginProtection,
+	); err != nil {
 		writeError(writer, http.StatusInternalServerError, fmt.Sprintf("保存配置失败: %v", err))
 		return
 	}
 
 	passwordChanged := nextPasswordHash != currentPasswordHash
-	protectionChanged := !equalIntSlices(nextProtectionIDs, currentProtectionIDs)
 	portChanged := nextPort != currentPort
 	persistentChanged := nextPersistentSessions != currentPersistentSessions
-	server.updateAdminConfig(nextPort, nextProtectionIDs, nextPasswordHash, nextPersistentSessions)
-	if protectionChanged {
-		server.manager.ResetManagementLimiter()
+	loginProtectionChanged := nextLoginProtection != currentLoginProtection
+	server.loginMu.Lock()
+	server.updateAdminConfig(
+		nextPort,
+		nextPasswordHash,
+		nextPersistentSessions,
+		nextLoginProtection,
+	)
+	if passwordChanged || loginProtectionChanged {
+		server.loginGuard.reset()
 	}
+	server.loginMu.Unlock()
 	if persistentChanged {
 		if err := server.sessions.setPersistent(nextPersistentSessions, time.Now()); err != nil {
 			server.logger.Error("更新登录状态持久化设置失败", "error", err)
@@ -497,7 +538,7 @@ func (server *Server) updateSettings(writer http.ResponseWriter, request *http.R
 			return
 		}
 	}
-	if passwordChanged || protectionChanged {
+	if passwordChanged {
 		if err := server.refreshSessionsAfterSettingsChange(writer, request); err != nil {
 			server.logger.Error("更新管理页面会话失败", "error", err)
 		}
@@ -506,46 +547,6 @@ func (server *Server) updateSettings(writer http.ResponseWriter, request *http.R
 		server.logger.Info("管理端口配置已更新", "admin_port", nextPort, "active_admin_port", server.activePort)
 	}
 	writeJSON(writer, http.StatusOK, server.settingsSnapshot())
-}
-
-func (server *Server) validateAdminProtectionRuleIDs(ids []int) error {
-	rules := server.manager.GetProtectionRules()
-	existing := make(map[int]forward.ProtectionRule, len(rules))
-	for _, rule := range rules {
-		existing[rule.ID] = rule
-	}
-	seen := make(map[int]struct{}, len(ids))
-	for _, id := range ids {
-		if id < forward.BuiltinBlacklistRuleID {
-			return fmt.Errorf("管理界面防护规则包含无效 ID %d", id)
-		}
-		if _, duplicate := seen[id]; duplicate {
-			return fmt.Errorf("管理界面防护规则不能重复引用防护规则 %d", id)
-		}
-		if id != forward.BuiltinBlacklistRuleID {
-			rule, exists := existing[id]
-			if !exists {
-				return fmt.Errorf("管理界面防护规则引用了不存在的防护规则 %d", id)
-			}
-			if forward.ProtectionRuleHasAuth(rule) {
-				return fmt.Errorf("管理界面防护规则不能引用认证规则 %d", id)
-			}
-		}
-		seen[id] = struct{}{}
-	}
-	return nil
-}
-
-func equalIntSlices(left, right []int) bool {
-	if len(left) != len(right) {
-		return false
-	}
-	for index := range left {
-		if left[index] != right[index] {
-			return false
-		}
-	}
-	return true
 }
 
 func probeAdminPort(port int) error {
@@ -785,6 +786,20 @@ func (server *Server) handleRecords(writer http.ResponseWriter, request *http.Re
 	writer.Header().Set("Cache-Control", "no-store")
 	switch request.Method {
 	case http.MethodGet:
+		startAt, err := optionalRecordQueryTime(request, "start")
+		if err != nil {
+			writeError(writer, http.StatusBadRequest, err.Error())
+			return
+		}
+		endAt, err := optionalRecordQueryTime(request, "end")
+		if err != nil {
+			writeError(writer, http.StatusBadRequest, err.Error())
+			return
+		}
+		if !startAt.IsZero() && !endAt.IsZero() && startAt.After(endAt) {
+			writeError(writer, http.StatusBadRequest, "开始时间不能晚于结束时间")
+			return
+		}
 		query := forward.ForwardRecordQuery{
 			Page:     positiveQueryInt(request, "page", 1),
 			PageSize: positiveQueryInt(request, "page_size", 10),
@@ -792,6 +807,8 @@ func (server *Server) handleRecords(writer http.ResponseWriter, request *http.Re
 			Result:   strings.TrimSpace(request.URL.Query().Get("result")),
 			Rule:     strings.TrimSpace(request.URL.Query().Get("rule")),
 			Kind:     strings.TrimSpace(request.URL.Query().Get("kind")),
+			StartAt:  startAt,
+			EndAt:    endAt,
 		}
 		page, err := server.manager.QueryRecords(query)
 		if err != nil {
@@ -809,6 +826,18 @@ func (server *Server) handleRecords(writer http.ResponseWriter, request *http.Re
 		writer.Header().Set("Allow", http.MethodGet+", "+http.MethodDelete)
 		writeError(writer, http.StatusMethodNotAllowed, "不支持的请求方法")
 	}
+}
+
+func optionalRecordQueryTime(request *http.Request, name string) (time.Time, error) {
+	value := strings.TrimSpace(request.URL.Query().Get(name))
+	if value == "" {
+		return time.Time{}, nil
+	}
+	parsed, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("%s 时间格式无效，应为 RFC3339", name)
+	}
+	return parsed, nil
 }
 
 func positiveQueryInt(request *http.Request, name string, fallback int) int {
@@ -967,12 +996,6 @@ func (server *Server) updateProtectionRule(writer http.ResponseWriter, request *
 				}
 			}
 		}
-		for _, protectionID := range server.managementProtectionRuleIDs() {
-			if protectionID == id {
-				writeError(writer, http.StatusBadRequest, fmt.Sprintf("防护规则 %d 正被管理界面引用，不能设置为认证规则", id))
-				return
-			}
-		}
 	}
 	next := make([]forward.ProtectionRule, len(previous))
 	copy(next, previous)
@@ -1009,12 +1032,6 @@ func (server *Server) deleteProtectionRule(writer http.ResponseWriter, id int) {
 		writeError(writer, http.StatusNotFound, "防护规则不存在")
 		return
 	}
-	for _, protectionID := range server.managementProtectionRuleIDs() {
-		if protectionID == id {
-			writeError(writer, http.StatusConflict, fmt.Sprintf("防护规则 %d 正被管理界面引用，请先在配置页移除", id))
-			return
-		}
-	}
 	if server.proxyManager != nil {
 		if reference, used := server.proxyManager.ProtectionRuleInUse(id); used {
 			writeError(writer, http.StatusConflict, fmt.Sprintf("防护规则 %d 正被%s引用，请先移除引用", id, reference))
@@ -1040,18 +1057,28 @@ func (server *Server) deleteProtectionRule(writer http.ResponseWriter, id int) {
 }
 
 func (server *Server) saveConfiguration() error {
-	adminPort, protectionRuleIDs, passwordHash, persistentSessions := server.adminConfigSnapshot()
-	return server.saveConfigurationWithAdminSettings(adminPort, protectionRuleIDs, passwordHash, persistentSessions)
+	adminPort, passwordHash, persistentSessions, loginProtection := server.adminConfigSnapshot()
+	return server.saveConfigurationWithAdminSettings(
+		adminPort,
+		passwordHash,
+		persistentSessions,
+		loginProtection,
+	)
 }
 
-func (server *Server) saveConfigurationWithAdminSettings(adminPort int, protectionRuleIDs []int, passwordHash string, persistentSessions bool) error {
+func (server *Server) saveConfigurationWithAdminSettings(
+	adminPort int,
+	passwordHash string,
+	persistentSessions bool,
+	loginProtection forward.AdminLoginProtectionConfig,
+) error {
 	config := forward.Config{
-		AdminPort:              adminPort,
-		AdminProtectionRuleIDs: protectionRuleIDs,
-		AdminPasswordHash:      passwordHash,
-		PersistentSessions:     persistentSessions,
-		Rules:                  server.manager.Snapshot(),
-		ProtectionRules:        server.manager.GetProtectionRules(),
+		AdminPort:            adminPort,
+		AdminPasswordHash:    passwordHash,
+		PersistentSessions:   persistentSessions,
+		AdminLoginProtection: loginProtection,
+		Rules:                server.manager.Snapshot(),
+		ProtectionRules:      server.manager.GetProtectionRules(),
 	}
 	if server.database == nil {
 		return errors.New("配置数据库未初始化")

@@ -172,6 +172,12 @@
       gap: 6px;
     }
 
+    .nav-divider {
+      height: 1px;
+      margin: 4px 6px;
+      background: rgba(148, 163, 184, 0.16);
+    }
+
     .nav-item {
       justify-content: flex-start;
       width: 100%;
@@ -520,16 +526,18 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      height: 42px;
-      padding: 0 16px;
+      gap: 7px;
+      height: 38px;
+      padding: 0 14px;
       border: 1px solid transparent;
       border-radius: 10px;
       cursor: pointer;
       font: inherit;
+      font-size: 13px;
       font-weight: 600;
+      letter-spacing: 0.005em;
       white-space: nowrap;
-      transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease, transform 0.12s ease;
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
     }
 
     .icon {
@@ -540,7 +548,7 @@
     }
 
     button:focus-visible {
-      outline: 3px solid rgba(37, 99, 235, 0.24);
+      outline: 2px solid rgba(37, 99, 235, 0.34);
       outline-offset: 2px;
     }
 
@@ -549,48 +557,57 @@
     }
 
     button:disabled {
-      cursor: wait;
-      opacity: 0.55;
+      cursor: not-allowed;
+      opacity: 0.46;
       box-shadow: none;
-      filter: none;
       transform: none;
     }
 
     .primary {
       color: #fff;
-      background-color: var(--primary);
-      background-image: linear-gradient(180deg, var(--primary-light), var(--primary));
-      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      border-color: #2563eb;
+      background-color: #2563eb;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.10), 0 8px 18px -10px rgba(37, 99, 235, 0.85);
     }
 
-    .primary:hover {
-      filter: brightness(0.96);
-      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    .primary:hover:not(:disabled) {
+      border-color: #1d4ed8;
+      background-color: #1d4ed8;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), 0 10px 22px -11px rgba(29, 78, 216, 0.9);
       transform: translateY(-1px);
     }
 
-    .primary:active {
-      filter: brightness(0.92);
-      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.2);
-      transform: translateY(0) scale(0.98);
+    .primary:active:not(:disabled) {
+      border-color: #1e40af;
+      background-color: #1e40af;
+      box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.18);
+      transform: translateY(0);
     }
 
     .secondary {
-      height: 34px;
+      height: 36px;
       padding: 0 13px;
       color: #334155;
-      background-color: var(--neutral-bg);
+      border-color: #dbe3ef;
+      background-color: #fff;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
       font-weight: 600;
     }
 
-    .secondary:hover {
-      background-color: var(--neutral-hover);
+    .secondary:hover:not(:disabled) {
+      color: #1d4ed8;
+      border-color: #bfdbfe;
+      background-color: #f8fbff;
+      box-shadow: 0 2px 7px rgba(37, 99, 235, 0.10);
       transform: translateY(-1px);
     }
 
-    .secondary:active {
-      background-color: #cbd5e1;
-      transform: translateY(0) scale(0.98);
+    .secondary:active:not(:disabled) {
+      color: #1e40af;
+      border-color: #93c5fd;
+      background-color: #eff6ff;
+      box-shadow: none;
+      transform: translateY(0);
     }
 
     #refresh-button:hover:not(:disabled) .icon,
@@ -622,7 +639,7 @@
 
     .records-filter-bar {
       display: grid;
-      grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.7fr) minmax(0, 0.7fr) minmax(0, 1fr) 72px;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr) minmax(0, 0.7fr) minmax(0, 0.7fr) minmax(0, 1fr) 72px;
       gap: 12px;
       align-items: end;
       margin-bottom: 14px;
@@ -711,13 +728,15 @@
     }
 
     .records-table {
-      min-width: 1040px;
+      width: 100%;
+      min-width: 0;
       table-layout: fixed;
     }
 
     .records-table th,
     .records-table td {
       min-width: 0;
+      padding: 10px 6px;
       overflow: hidden;
       overflow-wrap: anywhere;
       white-space: normal;
@@ -725,7 +744,7 @@
 
     .records-table th:first-child,
     .records-table td:first-child {
-      white-space: nowrap;
+      white-space: normal;
     }
 
     .records-table code {
@@ -735,8 +754,14 @@
       white-space: normal;
     }
 
-    .record-port-cell {
+    .records-table .record-port-cell {
       white-space: nowrap;
+    }
+
+    .records-table .traffic {
+      flex-wrap: wrap;
+      gap: 0 6px;
+      white-space: normal;
     }
 
     .client-address {
@@ -1158,7 +1183,8 @@
 
     .edit {
       color: #475569;
-      background-color: var(--neutral-bg);
+      border-color: #e5ebf3;
+      background-color: #f8fafc;
     }
 
     .edit:hover {
@@ -1174,11 +1200,13 @@
 
     .toggle {
       color: #475569;
-      background-color: var(--neutral-bg);
+      border-color: #e5ebf3;
+      background-color: #f8fafc;
     }
 
     .toggle.stop {
       color: var(--warning-text);
+      border-color: #fed7aa;
       background-color: var(--warning-bg);
     }
 
@@ -1194,6 +1222,7 @@
 
     .toggle.start {
       color: var(--success);
+      border-color: #a7f3d0;
       background-color: var(--success-bg);
     }
 
@@ -1209,6 +1238,7 @@
 
     .delete {
       color: var(--danger);
+      border-color: #fecdd3;
       background-color: var(--danger-bg);
     }
 
@@ -1224,9 +1254,11 @@
 
     .actions button {
       width: 32px;
+      height: 32px;
       padding: 0;
       color: #64748b;
-      background-color: transparent;
+      border-color: #e5ebf3;
+      background-color: #f8fafc;
       box-shadow: none;
     }
 
@@ -1245,36 +1277,55 @@
     .actions .toggle.start,
     .actions .delete,
     .actions .secondary {
-      background-color: transparent;
+      border-color: #e5ebf3;
+      background-color: #f8fafc;
       box-shadow: none;
+    }
+
+    .actions .toggle.stop {
+      color: var(--warning-text);
+      border-color: #fed7aa;
+      background-color: var(--warning-bg);
+    }
+
+    .actions .toggle.start {
+      color: var(--success);
+      border-color: #a7f3d0;
+      background-color: var(--success-bg);
     }
 
     .actions .delete {
       color: var(--danger);
+      border-color: #fecdd3;
+      background-color: var(--danger-bg);
     }
 
     .actions .edit:hover,
     .actions .secondary:hover {
       color: var(--primary);
-      background-color: transparent;
+      border-color: #bfdbfe;
+      background-color: #eff6ff;
       transform: translateY(-1px);
     }
 
     .actions .toggle.stop:hover {
       color: var(--warning-text);
-      background-color: transparent;
+      border-color: #fdba74;
+      background-color: var(--warning-hover);
       transform: translateY(-1px);
     }
 
     .actions .toggle.start:hover {
       color: var(--success);
-      background-color: transparent;
+      border-color: #6ee7b7;
+      background-color: var(--success-hover);
       transform: translateY(-1px);
     }
 
     .actions .delete:hover {
       color: var(--danger);
-      background-color: transparent;
+      border-color: #fda4af;
+      background-color: var(--danger-hover);
       transform: translateY(-1px);
     }
 
@@ -1282,8 +1333,7 @@
     .actions .toggle:active,
     .actions .delete:active,
     .actions .secondary:active {
-      background-color: transparent;
-      transform: scale(0.96);
+      transform: translateY(0);
     }
 
     .empty {
@@ -1335,6 +1385,16 @@
 
     #accessauth-user-dialog {
       width: min(520px, calc(100vw - 32px));
+    }
+
+    #records-time-range-dialog {
+      width: min(560px, calc(100vw - 32px));
+    }
+
+    .records-time-range-fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
     }
 
     #accessauth-user-submit-button {
@@ -2692,19 +2752,32 @@
     }
 
     .reference-actions button {
-      width: 26px;
-      height: 26px;
+      width: 28px;
+      height: 28px;
       padding: 0;
-      border-radius: 7px;
-      color: #475569;
-      background: var(--neutral-bg);
+      border: 1px solid #e5ebf3;
+      border-radius: 8px;
+      color: #64748b;
+      background: #fff;
+      box-shadow: none;
       font-size: 13px;
     }
 
     .reference-actions button:hover:not(:disabled) {
-      color: var(--text);
-      background: var(--neutral-hover);
+      color: var(--primary);
+      border-color: #bfdbfe;
+      background: #eff6ff;
       transform: none;
+    }
+
+    .reference-actions .delete {
+      color: var(--danger);
+    }
+
+    .reference-actions .delete:hover:not(:disabled) {
+      color: var(--danger);
+      border-color: #fecdd3;
+      background: var(--danger-bg);
     }
 
     .reference-actions button:disabled {
@@ -2808,6 +2881,105 @@
 
     .settings-password-row > button {
       height: 42px;
+    }
+
+    #settings-admin-login-protection-fields {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: center;
+      gap: 8px 18px;
+    }
+
+    #settings-admin-login-protection-fields .settings-admin-login-limit-row {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 18px;
+    }
+
+    .settings-admin-login-segment {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    #settings-admin-login-protection-fields .blacklist-duration-row {
+      flex-wrap: nowrap;
+    }
+
+    #admin-login-protection-form h4 {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin: 0;
+      font-size: 13px;
+    }
+
+    .settings-admin-login-ban-heading {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    #refresh-admin-login-bans-button {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border: 0;
+      border-radius: 8px;
+      color: var(--muted);
+      background: transparent;
+      box-shadow: none;
+    }
+
+    #refresh-admin-login-bans-button:hover:not(:disabled) {
+      color: var(--primary);
+      background: var(--neutral-bg);
+      box-shadow: none;
+      transform: none;
+    }
+
+    #refresh-admin-login-bans-button svg {
+      width: 14px;
+      height: 14px;
+      transition: transform 0.2s ease;
+    }
+
+    #refresh-admin-login-bans-button:hover:not(:disabled) svg {
+      transform: rotate(90deg);
+    }
+
+    .settings-password-heading {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    #logout-button {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border: 0;
+      border-radius: 8px;
+      color: var(--muted);
+      background: transparent;
+      box-shadow: none;
+    }
+
+    #logout-button:hover:not(:disabled) {
+      color: var(--danger);
+      background: var(--danger-bg);
+      box-shadow: none;
+      transform: none;
+    }
+
+    #logout-button svg {
+      width: 15px;
+      height: 15px;
+      transition: transform 0.16s ease;
+    }
+
+    #logout-button:hover:not(:disabled) svg {
+      transform: translateX(2px);
     }
 
     .settings-info-grid {
@@ -2933,6 +3105,88 @@
       height: 36px;
     }
 
+    @media (max-width: 1180px) {
+      .records-filter-bar {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .records-filter-bar > button {
+        width: 100%;
+      }
+
+      .records-table {
+        display: block;
+        width: 100%;
+        table-layout: auto;
+      }
+
+      .records-table colgroup,
+      .records-table thead {
+        display: none;
+      }
+
+      .records-table tbody {
+        display: grid;
+        gap: 10px;
+      }
+
+      .records-table tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1px;
+        padding: 1px;
+        overflow: hidden;
+        border: 1px solid var(--line-soft);
+        border-radius: 12px;
+        background: var(--line-soft);
+      }
+
+      .records-table td {
+        display: grid;
+        gap: 3px;
+        min-width: 0;
+        padding: 9px 10px;
+        overflow: visible;
+        border: 0;
+        background: #fff;
+        white-space: normal;
+      }
+
+      .records-table td > * {
+        justify-self: start;
+        max-width: 100%;
+      }
+
+      .records-table td::before {
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.3;
+      }
+
+      .records-table td:nth-child(1)::before { content: "时间"; }
+      .records-table td:nth-child(2)::before { content: "类型"; }
+      .records-table td:nth-child(3)::before { content: "协议"; }
+      .records-table td:nth-child(4)::before { content: "规则"; }
+      .records-table td:nth-child(5)::before { content: "本地端口"; }
+      .records-table td:nth-child(6)::before { content: "远端地址"; }
+      .records-table td:nth-child(7)::before { content: "目标地址"; }
+      .records-table td:nth-child(8)::before { content: "流量"; }
+      .records-table td:nth-child(9)::before { content: "时长"; }
+      .records-table td:nth-child(10)::before { content: "状态"; }
+
+      .records-table td.empty {
+        display: block;
+        grid-column: 1 / -1;
+        padding: 26px 12px;
+        text-align: center;
+      }
+
+      .records-table td.empty::before {
+        content: none;
+      }
+    }
+
     @media (max-width: 900px) {
       .app-shell {
         flex-direction: column;
@@ -2966,6 +3220,13 @@
         gap: 6px;
         margin-left: 4px;
         overflow-x: auto;
+      }
+
+      .nav-divider {
+        flex: none;
+        width: 1px;
+        height: 24px;
+        margin: 6px 4px;
       }
 
       .nav-item {
@@ -3045,6 +3306,10 @@
         grid-template-columns: 1fr;
       }
 
+      .records-time-range-fields {
+        grid-template-columns: 1fr;
+      }
+
       .records-filter-bar > button {
         width: 100%;
       }
@@ -3109,10 +3374,6 @@
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="M16 21l4-4-4-4"/><path d="M20 17H4"/></svg>
           <span>流量转发</span>
         </button>
-        <button class="nav-item" data-view="records" type="button">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
-          <span>转发记录</span>
-        </button>
         <button class="nav-item" data-view="certificates" type="button">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1"/></svg>
           <span>证书管理</span>
@@ -3132,6 +3393,11 @@
         <button class="nav-item" data-view="blacklist" type="button">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/></svg>
           <span>黑名单列表</span>
+        </button>
+        <div class="nav-divider" role="separator" aria-hidden="true"></div>
+        <button class="nav-item" data-view="records" type="button">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+          <span>转发记录</span>
         </button>
       </nav>
       <div class="sidebar-footer">
@@ -3265,6 +3531,10 @@
                 <input id="records-search-input" type="search" placeholder="规则、IP、目标、协议、类型、结果…" autocomplete="off">
               </label>
               <label>
+                时间
+                <div id="records-time-filter"></div>
+              </label>
+              <label>
                 类型
                 <div id="records-kind-filter"></div>
               </label>
@@ -3281,16 +3551,16 @@
             <div class="table-wrap">
               <table class="records-table">
                 <colgroup>
-                  <col style="width: 154px">
-                  <col style="width: 86px">
-                  <col style="width: 68px">
-                  <col style="width: 120px">
-                  <col style="width: 66px">
-                  <col style="width: 250px">
-                  <col style="width: 180px">
-                  <col style="width: 118px">
-                  <col style="width: 64px">
-                  <col style="width: 98px">
+                  <col style="width: 16%">
+                  <col style="width: 8%">
+                  <col style="width: 6%">
+                  <col style="width: 10%">
+                  <col style="width: 6%">
+                  <col style="width: 17%">
+                  <col style="width: 14%">
+                  <col style="width: 10%">
+                  <col style="width: 5%">
+                  <col style="width: 8%">
                 </colgroup>
                 <thead>
                   <tr>
@@ -3564,33 +3834,19 @@
                   <p id="settings-admin-port-hint" class="settings-hint"></p>
                 </form>
 
-                <div class="settings-subsection">
-                  <div class="settings-subsection-header">
-                    <h3>管理界面防护规则</h3>
-                    <button id="save-protection-settings-button" class="secondary" type="button">保存规则</button>
-                  </div>
-                  <div class="reference-picker">
-                    <div class="reference-add-row">
-                      <div id="settings-protection-select"></div>
-                      <button id="settings-protection-add" class="secondary" type="button">添加</button>
-                    </div>
-                    <ol id="settings-protection-list" class="reference-list"></ol>
-                    <p id="settings-protection-empty" class="reference-empty">未引用防护规则，直接允许访问。</p>
-                  </div>
-                  <p id="settings-protection-message" class="form-message" aria-live="polite"></p>
-                </div>
-
                 <form id="password-form" class="settings-subsection">
                   <input type="text" name="admin_username" value="admin" autocomplete="username" hidden>
                   <div class="settings-subsection-header">
-                    <div>
-                      <h3>管理界面访问密码</h3>
-                      <p id="settings-password-status" class="settings-hint">尚未设置访问密码。</p>
-                    </div>
-                    <div class="settings-subsection-actions">
-                      <button id="logout-button" class="secondary" type="button" hidden>退出登录</button>
-                      <button id="clear-password-button" class="secondary" type="button" hidden>清除密码</button>
-                    </div>
+                    <h3 class="settings-password-heading">
+                      管理界面访问密码
+                      <button id="logout-button" class="secondary" type="button" hidden aria-label="退出登录" title="退出登录">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M10 17l5-5-5-5"></path>
+                          <path d="M15 12H3"></path>
+                          <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+                        </svg>
+                      </button>
+                    </h3>
                   </div>
                   <div class="settings-password-row">
                     <label>
@@ -3607,8 +3863,59 @@
                     </label>
                     <button id="update-password-button" class="secondary" type="submit">修改</button>
                   </div>
-                  <p class="settings-hint">已有密码时需先验证旧密码；新密码至少 8 位。</p>
                   <p id="settings-password-message" class="form-message" aria-live="polite"></p>
+                </form>
+
+                <form id="admin-login-protection-form" class="settings-subsection">
+                  <input type="text" name="admin_username" value="admin" autocomplete="username" hidden>
+                  <div class="settings-subsection-header">
+                    <div>
+                      <h3>管理面板登录保护</h3>
+                    </div>
+                  </div>
+                  <div id="settings-admin-login-protection-fields">
+                    <label class="checkbox-inline">
+                      <input id="settings-admin-login-protection-enabled" type="checkbox">
+                      <span>限制登录失败次数</span>
+                    </label>
+                    <label id="settings-admin-login-auto-ban-row" class="checkbox-inline" hidden>
+                      <input id="settings-admin-login-auto-ban-enabled" type="checkbox">
+                      <span>达到次数后自动封禁来源 IP</span>
+                    </label>
+                    <div id="settings-admin-login-rate-row" class="rate-limit-row settings-admin-login-limit-row" hidden>
+                      <div class="settings-admin-login-segment">
+                        <span>每</span>
+                        <input id="settings-admin-login-window-value" type="number" min="1" max="2592000" step="1" value="5" aria-label="登录失败统计时间">
+                        <div id="settings-admin-login-window-unit"></div>
+                      </div>
+                      <div class="settings-admin-login-segment">
+                        <span>最多失败</span>
+                        <input id="settings-admin-login-max-failures" type="number" min="1" max="100000" step="1" value="5" aria-label="最大登录失败次数">
+                        <span>次</span>
+                      </div>
+                    </div>
+                    <div id="settings-admin-login-ban-duration" class="blacklist-duration-row" hidden>
+                      <span>封禁</span>
+                      <input id="settings-admin-login-ban-value" type="number" min="1" max="2592000" step="1" value="1" aria-label="自动封禁时长">
+                      <div id="settings-admin-login-ban-unit"></div>
+                    </div>
+                  </div>
+                  <div class="settings-subsection-header">
+                    <h4>
+                      <span class="settings-admin-login-ban-heading">当前登录封禁<span id="settings-admin-login-ban-count"></span></span>
+                      <button id="refresh-admin-login-bans-button" class="secondary" type="button" aria-label="刷新登录封禁" title="刷新登录封禁">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M21 12a9 9 0 0 0-15.5-6.36L3 8"></path>
+                          <path d="M3 3v5h5"></path>
+                          <path d="M3 12a9 9 0 0 0 15.5 6.36L21 16"></path>
+                          <path d="M21 21v-5h-5"></path>
+                        </svg>
+                      </button>
+                    </h4>
+                  </div>
+                  <ol id="settings-admin-login-ban-list" class="reference-list"></ol>
+                  <p id="settings-admin-login-ban-empty" class="reference-empty">暂无登录封禁。</p>
+                  <p id="settings-admin-login-protection-message" class="form-message" aria-live="polite"></p>
                 </form>
 
                 <div class="settings-subsection">
@@ -3648,12 +3955,9 @@
             </section>
             <section class="panel settings-panel" aria-labelledby="settings-about-title">
               <div class="settings-panel-header">
-                <h2 id="settings-about-title">运行说明</h2>
+                <h2 id="settings-about-title">数据来源</h2>
               </div>
               <div class="settings-notes">
-                <p>规则变更实时生效，并自动保存到 <code>config.db</code>。</p>
-                <p>证书配置和 ACME 账户保存在 <code>config.db</code>，证书文件和私钥保存在同目录的 <code>certs/&lt;证书名称&gt;/</code> 下。</p>
-                <p>管理界面防护规则在新会话或登录时检查，访问密码通过加盐哈希保存。</p>
                 <p>IP Geolocation by <a href="https://db-ip.com" target="_blank" rel="noreferrer">DB-IP</a>。</p>
               </div>
             </section>
@@ -3733,18 +4037,24 @@
             匹配时行为
             <div id="protection-on-match-behavior"></div>
           </label>
+          <div id="protection-on-match-auth-rate-enabled" class="auto-blacklist-row" hidden>
+            <label class="checkbox-inline">
+              <input id="protection-on-match-auth-rate-enabled-checkbox" type="checkbox">
+              <span>限制认证失败频率</span>
+            </label>
+          </div>
           <div id="protection-on-match-rate" class="rate-limit-row" hidden>
             <span>每</span>
             <input id="protection-on-match-window-value" type="number" min="1" max="2592000" step="1" value="60" aria-label="频率时间">
             <div id="protection-on-match-window-unit"></div>
-            <span>最多</span>
+            <span id="protection-on-match-count-label">最多</span>
             <input id="protection-on-match-max-attempts" type="number" min="1" max="100000" step="1" value="10" aria-label="最多次数">
             <span>次</span>
           </div>
           <div id="protection-on-match-auto-blacklist" class="auto-blacklist-row" hidden>
             <label class="checkbox-inline">
               <input id="protection-on-match-auto-blacklist-enabled" type="checkbox">
-              <span>超限后自动加入黑名单</span>
+              <span id="protection-on-match-auto-blacklist-label">超限后自动加入黑名单</span>
             </label>
             <div id="protection-on-match-blacklist-duration" class="blacklist-duration-row">
               <span>封禁</span>
@@ -3758,18 +4068,24 @@
             未匹配时行为
             <div id="protection-on-miss-behavior"></div>
           </label>
+          <div id="protection-on-miss-auth-rate-enabled" class="auto-blacklist-row" hidden>
+            <label class="checkbox-inline">
+              <input id="protection-on-miss-auth-rate-enabled-checkbox" type="checkbox">
+              <span>限制认证失败频率</span>
+            </label>
+          </div>
           <div id="protection-on-miss-rate" class="rate-limit-row" hidden>
             <span>每</span>
             <input id="protection-on-miss-window-value" type="number" min="1" max="2592000" step="1" value="60" aria-label="频率时间">
             <div id="protection-on-miss-window-unit"></div>
-            <span>最多</span>
+            <span id="protection-on-miss-count-label">最多</span>
             <input id="protection-on-miss-max-attempts" type="number" min="1" max="100000" step="1" value="10" aria-label="最多次数">
             <span>次</span>
           </div>
           <div id="protection-on-miss-auto-blacklist" class="auto-blacklist-row" hidden>
             <label class="checkbox-inline">
               <input id="protection-on-miss-auto-blacklist-enabled" type="checkbox">
-              <span>超限后自动加入黑名单</span>
+              <span id="protection-on-miss-auto-blacklist-label">超限后自动加入黑名单</span>
             </label>
             <div id="protection-on-miss-blacklist-duration" class="blacklist-duration-row">
               <span>封禁</span>
@@ -3968,6 +4284,10 @@
             <input id="reverseproxy-rule-insecure-skip-verify" type="checkbox">
             <span>不验证上游证书</span>
           </label>
+          <label class="checkbox-inline">
+            <input id="reverseproxy-rule-upstream-http2" type="checkbox">
+            <span>上游 HTTP/2</span>
+          </label>
           <label id="reverseproxy-rule-dns-sync-field" class="checkbox-inline is-disabled">
             <input id="reverseproxy-rule-dns-sync" type="checkbox" disabled>
             <span>DNS同步</span>
@@ -4164,6 +4484,32 @@
     </form>
   </dialog>
 
+  <dialog id="records-time-range-dialog" aria-labelledby="records-time-range-dialog-title">
+    <form id="records-time-range-form">
+      <div class="dialog-header">
+        <h2 id="records-time-range-dialog-title">选择时间范围</h2>
+        <button id="records-time-range-close-button" class="close-button" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="dialog-body">
+        <div class="records-time-range-fields">
+          <label>
+            开始时间
+            <input id="records-time-range-start" type="datetime-local" step="1" required>
+          </label>
+          <label>
+            结束时间
+            <input id="records-time-range-end" type="datetime-local" step="1" required>
+          </label>
+        </div>
+        <p id="records-time-range-message" class="form-message" aria-live="polite"></p>
+      </div>
+      <div class="dialog-footer">
+        <button id="records-time-range-cancel-button" class="secondary" type="button">取消</button>
+        <button id="records-time-range-apply-button" class="primary" type="submit">应用时间范围</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="confirm-dialog" role="alertdialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
     <div class="dialog-header">
       <h2 id="confirm-title">确认操作</h2>
@@ -4221,10 +4567,19 @@
     const refreshRecordsButton = document.querySelector("#refresh-records-button");
     const clearRecordsButton = document.querySelector("#clear-records-button");
     const recordsSearchInput = document.querySelector("#records-search-input");
+    const recordsTimeFilterMount = document.querySelector("#records-time-filter");
     const recordsKindFilterMount = document.querySelector("#records-kind-filter");
     const recordsResultFilterMount = document.querySelector("#records-result-filter");
     const recordsRuleFilterMount = document.querySelector("#records-rule-filter");
     const resetRecordsFiltersButton = document.querySelector("#reset-records-filters-button");
+    const recordsTimeRangeDialog = document.querySelector("#records-time-range-dialog");
+    const recordsTimeRangeForm = document.querySelector("#records-time-range-form");
+    const recordsTimeRangeStart = document.querySelector("#records-time-range-start");
+    const recordsTimeRangeEnd = document.querySelector("#records-time-range-end");
+    const recordsTimeRangeMessage = document.querySelector("#records-time-range-message");
+    const recordsTimeRangeApplyButton = document.querySelector("#records-time-range-apply-button");
+    const recordsTimeRangeCancelButton = document.querySelector("#records-time-range-cancel-button");
+    const recordsTimeRangeCloseButton = document.querySelector("#records-time-range-close-button");
     const recordsPageSizeMount = document.querySelector("#records-page-size");
     const recordsPageSummary = document.querySelector("#records-page-summary");
     const recordsPrevPageButton = document.querySelector("#records-prev-page");
@@ -4342,6 +4697,7 @@
     const reverseProxyRuleRewriteHostCheckbox = document.querySelector("#reverseproxy-rule-rewrite-host");
     const reverseProxyRuleXForwardedCheckbox = document.querySelector("#reverseproxy-rule-x-forwarded");
     const reverseProxyRuleInsecureSkipVerifyCheckbox = document.querySelector("#reverseproxy-rule-insecure-skip-verify");
+    const reverseProxyRuleUpstreamHTTP2Checkbox = document.querySelector("#reverseproxy-rule-upstream-http2");
     const reverseProxyRuleDNSSyncField = document.querySelector("#reverseproxy-rule-dns-sync-field");
     const reverseProxyRuleDNSSyncCheckbox = document.querySelector("#reverseproxy-rule-dns-sync");
     const reverseProxyRuleProtectionSelectMount = document.querySelector("#reverseproxy-rule-protection-select");
@@ -4378,19 +4734,27 @@
     const protectionNameInput = document.querySelector("#protection-name");
     const protectionConditions = document.querySelector("#protection-conditions");
     const protectionAddConditionButton = document.querySelector("#protection-add-condition");
+    const protectionOnMatchAuthRateEnabled = document.querySelector("#protection-on-match-auth-rate-enabled");
+    const protectionOnMatchAuthRateEnabledCheckbox = document.querySelector("#protection-on-match-auth-rate-enabled-checkbox");
     const protectionOnMatchRate = document.querySelector("#protection-on-match-rate");
     const protectionOnMatchWindowValue = document.querySelector("#protection-on-match-window-value");
+    const protectionOnMatchCountLabel = document.querySelector("#protection-on-match-count-label");
     const protectionOnMatchMaxAttempts = document.querySelector("#protection-on-match-max-attempts");
     const protectionOnMatchAutoBlacklist = document.querySelector("#protection-on-match-auto-blacklist");
     const protectionOnMatchAutoBlacklistEnabled = document.querySelector("#protection-on-match-auto-blacklist-enabled");
+    const protectionOnMatchAutoBlacklistLabel = document.querySelector("#protection-on-match-auto-blacklist-label");
     const protectionOnMatchBlacklistDuration = document.querySelector("#protection-on-match-blacklist-duration");
     const protectionOnMatchBlacklistValue = document.querySelector("#protection-on-match-blacklist-value");
     const protectionOnMatchBlacklistUnitMount = document.querySelector("#protection-on-match-blacklist-unit");
+    const protectionOnMissAuthRateEnabled = document.querySelector("#protection-on-miss-auth-rate-enabled");
+    const protectionOnMissAuthRateEnabledCheckbox = document.querySelector("#protection-on-miss-auth-rate-enabled-checkbox");
     const protectionOnMissRate = document.querySelector("#protection-on-miss-rate");
     const protectionOnMissWindowValue = document.querySelector("#protection-on-miss-window-value");
+    const protectionOnMissCountLabel = document.querySelector("#protection-on-miss-count-label");
     const protectionOnMissMaxAttempts = document.querySelector("#protection-on-miss-max-attempts");
     const protectionOnMissAutoBlacklist = document.querySelector("#protection-on-miss-auto-blacklist");
     const protectionOnMissAutoBlacklistEnabled = document.querySelector("#protection-on-miss-auto-blacklist-enabled");
+    const protectionOnMissAutoBlacklistLabel = document.querySelector("#protection-on-miss-auto-blacklist-label");
     const protectionOnMissBlacklistDuration = document.querySelector("#protection-on-miss-blacklist-duration");
     const protectionOnMissBlacklistValue = document.querySelector("#protection-on-miss-blacklist-value");
     const protectionOnMissBlacklistUnitMount = document.querySelector("#protection-on-miss-blacklist-unit");
@@ -4418,22 +4782,30 @@
     const saveAdminPortButton = document.querySelector("#save-admin-port-button");
     const adminPortMessage = document.querySelector("#admin-port-message");
     const settingsAdminPortHint = document.querySelector("#settings-admin-port-hint");
-    const settingsProtectionSelectMount = document.querySelector("#settings-protection-select");
-    const settingsProtectionAddButton = document.querySelector("#settings-protection-add");
-    const settingsProtectionList = document.querySelector("#settings-protection-list");
-    const settingsProtectionEmpty = document.querySelector("#settings-protection-empty");
-    const saveProtectionSettingsButton = document.querySelector("#save-protection-settings-button");
-    const settingsProtectionMessage = document.querySelector("#settings-protection-message");
     const passwordForm = document.querySelector("#password-form");
-    const settingsPasswordStatus = document.querySelector("#settings-password-status");
     const settingsOldPassword = document.querySelector("#settings-old-password");
     const settingsNewPassword = document.querySelector("#settings-new-password");
     const settingsConfirmPassword = document.querySelector("#settings-confirm-password");
     const updatePasswordButton = document.querySelector("#update-password-button");
     const settingsPasswordMessage = document.querySelector("#settings-password-message");
-    const clearPasswordButton = document.querySelector("#clear-password-button");
     const settingsPersistentSessions = document.querySelector("#settings-persistent-sessions");
     const settingsPersistentSessionsMessage = document.querySelector("#settings-persistent-sessions-message");
+    const adminLoginProtectionForm = document.querySelector("#admin-login-protection-form");
+    const settingsAdminLoginProtectionEnabled = document.querySelector("#settings-admin-login-protection-enabled");
+    const settingsAdminLoginAutoBanRow = document.querySelector("#settings-admin-login-auto-ban-row");
+    const settingsAdminLoginRateRow = document.querySelector("#settings-admin-login-rate-row");
+    const settingsAdminLoginWindowValue = document.querySelector("#settings-admin-login-window-value");
+    const settingsAdminLoginWindowUnitMount = document.querySelector("#settings-admin-login-window-unit");
+    const settingsAdminLoginMaxFailures = document.querySelector("#settings-admin-login-max-failures");
+    const settingsAdminLoginAutoBanEnabled = document.querySelector("#settings-admin-login-auto-ban-enabled");
+    const settingsAdminLoginBanDuration = document.querySelector("#settings-admin-login-ban-duration");
+    const settingsAdminLoginBanValue = document.querySelector("#settings-admin-login-ban-value");
+    const settingsAdminLoginBanUnitMount = document.querySelector("#settings-admin-login-ban-unit");
+    const refreshAdminLoginBansButton = document.querySelector("#refresh-admin-login-bans-button");
+    const settingsAdminLoginBanCount = document.querySelector("#settings-admin-login-ban-count");
+    const settingsAdminLoginBanList = document.querySelector("#settings-admin-login-ban-list");
+    const settingsAdminLoginBanEmpty = document.querySelector("#settings-admin-login-ban-empty");
+    const settingsAdminLoginProtectionMessage = document.querySelector("#settings-admin-login-protection-message");
     const settingsGeoIPPath = document.querySelector("#settings-geoip-path");
     const settingsGeoIPState = document.querySelector("#settings-geoip-state");
     const settingsGeoIPVersion = document.querySelector("#settings-geoip-version");
@@ -4590,19 +4962,23 @@
     let recordsAllTotal = 0;
     let recordsRequestSerial = 0;
     let recordsSearchTimer = 0;
+    let recordsCustomTimeRange = null;
+    let lastRecordsTimeFilterValue = "";
     let currentProtectionRules = [];
-    let currentAdminProtectionRuleIDs = [];
     let currentReverseProxyProtectionUnits = [];
     let chinaRegions = [];
     let chinaRegionsReady = Promise.resolve();
     let protectionRulesLoaded = false;
     let editingRuleID = null;
     let editingProtectionIDs = [];
-    let editingAdminProtectionIDs = [];
     let submittingRule = false;
     let editingProtectionID = null;
     let submittingProtection = false;
     let currentPasswordEnabled = false;
+    let currentAdminLoginProtectionConfig = null;
+    let adminLoginProtectionSaving = false;
+    let adminLoginProtectionSavePending = false;
+    let adminLoginProtectionControlsDirty = false;
     let appInitialized = false;
     let blacklistReloading = false;
     let submittingBlacklist = false;
@@ -5125,9 +5501,22 @@
       ariaLabel: "选择要引用的防护规则",
       minWidth: 220,
     });
-    const settingsProtectionDropdown = createDropdown(settingsProtectionSelectMount, {
-      ariaLabel: "选择管理界面防护规则",
-      minWidth: 220,
+    const settingsAdminLoginWindowUnit = createDropdown(settingsAdminLoginWindowUnitMount, {
+      ariaLabel: "登录失败统计时间单位",
+      options: windowUnitOptions,
+      value: "60",
+      minWidth: 90,
+      onChange: () => saveAdminLoginProtectionSettings(),
+    });
+    const settingsAdminLoginBanUnit = createDropdown(settingsAdminLoginBanUnitMount, {
+      ariaLabel: "登录自动封禁时长单位",
+      options: blacklistUnitOptions,
+      value: "3600",
+      minWidth: 96,
+      onChange: () => {
+        updateAdminLoginProtectionFields();
+        saveAdminLoginProtectionSettings();
+      },
     });
     const reverseProxySiteProtectionDropdown = createDropdown(reverseProxySiteProtectionSelectMount, {
       ariaLabel: "选择站点防护规则",
@@ -5141,7 +5530,7 @@
       ariaLabel: "匹配时行为",
       options: protectionBehaviorOptions,
       value: "deny",
-      onChange: () => updateBehaviorFields("on-match"),
+      onChange: () => selectBehaviorValues("on-match"),
     });
     const protectionOnMatchWindowUnit = createDropdown(document.querySelector("#protection-on-match-window-unit"), {
       ariaLabel: "频率时间单位",
@@ -5163,6 +5552,14 @@
       minWidth: 110,
       onChange: () => updateManualBlacklistFields(),
     });
+    const recordTimeFilterOptions = [
+      { value: "", label: "全部时间" },
+      { value: "3600000", label: "最近 1 小时" },
+      { value: "86400000", label: "最近 24 小时" },
+      { value: "604800000", label: "最近 7 天" },
+      { value: "2592000000", label: "最近 30 天" },
+      { value: "custom", label: "高级时间选择…" },
+    ];
     const recordResultFilterOptions = [
       { value: "", label: "全部结果" },
       ...Object.entries(RESULT_META).map(([value, meta]) => ({ value, label: meta.label })),
@@ -5177,6 +5574,13 @@
       { value: "50", label: "50 条" },
       { value: "100", label: "100 条" },
     ];
+    const recordTimeFilter = createDropdown(recordsTimeFilterMount, {
+      ariaLabel: "按时间过滤",
+      options: recordTimeFilterOptions,
+      value: "",
+      minWidth: 140,
+      onChange: handleRecordTimeFilterChange,
+    });
     const recordKindFilter = createDropdown(recordsKindFilterMount, {
       ariaLabel: "按类型过滤",
       options: recordKindFilterOptions,
@@ -5221,7 +5625,7 @@
       ariaLabel: "未匹配时行为",
       options: protectionBehaviorOptions,
       value: "pass",
-      onChange: () => updateBehaviorFields("on-miss"),
+      onChange: () => selectBehaviorValues("on-miss"),
     });
     const protectionOnMissWindowUnit = createDropdown(document.querySelector("#protection-on-miss-window-unit"), {
       ariaLabel: "频率时间单位",
@@ -5403,29 +5807,136 @@
         : `已保存为 ${configuredPort}，当前仍运行在 ${activePort} 端口；重启后生效。`;
     }
 
-    function renderProtectionSettings(settings) {
-      editingAdminProtectionIDs = Array.isArray(settings.admin_protection_rule_ids)
-        ? [...settings.admin_protection_rule_ids]
-        : [];
-      currentAdminProtectionRuleIDs = [...editingAdminProtectionIDs];
-      renderSettingsProtectionPicker();
-    }
-
     function renderPasswordSettings(settings) {
       currentPasswordEnabled = Boolean(settings.password_enabled);
-      settingsPasswordStatus.textContent = currentPasswordEnabled
-        ? "已设置访问密码。"
-        : "尚未设置访问密码。";
       settingsOldPassword.disabled = !currentPasswordEnabled;
       settingsOldPassword.placeholder = currentPasswordEnabled ? "输入当前密码" : "尚未设置密码";
-      clearPasswordButton.hidden = !currentPasswordEnabled;
       logoutButton.hidden = !currentPasswordEnabled;
+    }
+
+    function updateAdminLoginProtectionFields() {
+      const enabled = settingsAdminLoginProtectionEnabled.checked;
+      settingsAdminLoginAutoBanRow.hidden = !enabled;
+      settingsAdminLoginRateRow.hidden = !enabled;
+      settingsAdminLoginAutoBanEnabled.disabled = !enabled;
+      const autoBanEnabled = enabled && settingsAdminLoginAutoBanEnabled.checked;
+      settingsAdminLoginBanDuration.hidden = !autoBanEnabled;
+      settingsAdminLoginBanValue.disabled = !autoBanEnabled || settingsAdminLoginBanUnit.value === "0";
+    }
+
+    async function unbanAdminLoginIP(ip, button) {
+      button.disabled = true;
+      try {
+        await request("/api/admin-login-bans", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ip }),
+        });
+        const bans = await request("/api/admin-login-bans");
+        renderAdminLoginBans(bans);
+        showToast(`已解除 ${ip} 的登录封禁。`);
+      } catch (error) {
+        showToast(`解除登录封禁失败：${error.message}`, "error");
+        button.disabled = false;
+      }
+    }
+
+    function renderAdminLoginBans(entries) {
+      const bans = Array.isArray(entries) ? entries : [];
+      settingsAdminLoginBanCount.textContent = `（${bans.length}）`;
+      settingsAdminLoginBanList.replaceChildren();
+      settingsAdminLoginBanEmpty.hidden = bans.length > 0;
+      for (const entry of bans) {
+        const item = document.createElement("li");
+        item.className = "reference-item";
+        const main = document.createElement("div");
+        main.className = "reference-main";
+        const name = document.createElement("span");
+        name.className = "reference-name";
+        name.textContent = entry.ip;
+        const meta = document.createElement("span");
+        meta.className = "reference-meta";
+        if (entry.permanent) {
+          meta.textContent = "永久封禁";
+        } else {
+          const remaining = Math.max(1, Number(entry.remaining_seconds) || 1);
+          meta.textContent = `剩余 ${formatBlacklistDuration(remaining)} · 共 ${formatBlacklistDuration(entry.duration_seconds)}`;
+        }
+        main.append(name, meta);
+        const actions = document.createElement("div");
+        actions.className = "reference-actions";
+        const unbanButton = document.createElement("button");
+        unbanButton.type = "button";
+        unbanButton.className = "delete";
+        unbanButton.textContent = "解封";
+        unbanButton.addEventListener("click", () => unbanAdminLoginIP(entry.ip, unbanButton));
+        actions.append(unbanButton);
+        item.append(main, actions);
+        settingsAdminLoginBanList.append(item);
+      }
+    }
+
+    function storeAdminLoginProtectionConfig(settings) {
+      const config = settings.admin_login_protection || {};
+      const windowSeconds = Number(config.window_seconds) || 300;
+      const maxFailures = Number(config.max_failures) || 5;
+      const autoBan = config.auto_ban || {};
+      const banSeconds = Number(autoBan.duration_seconds);
+      currentAdminLoginProtectionConfig = {
+        enabled: Boolean(config.enabled),
+        window_seconds: windowSeconds,
+        max_failures: maxFailures,
+        auto_ban: {
+          enabled: Boolean(autoBan.enabled),
+          duration_seconds: Number.isFinite(banSeconds) ? banSeconds : 3600,
+        },
+      };
+    }
+
+    function renderAdminLoginProtectionSettings(settings) {
+      storeAdminLoginProtectionConfig(settings);
+      const config = settings.admin_login_protection || {};
+      const windowSeconds = Number(config.window_seconds) || 300;
+      let windowUnit = 1;
+      if (windowSeconds % 3600 === 0) {
+        windowUnit = 3600;
+      } else if (windowSeconds % 60 === 0) {
+        windowUnit = 60;
+      }
+      settingsAdminLoginProtectionEnabled.checked = Boolean(config.enabled);
+      settingsAdminLoginWindowUnit.setValue(String(windowUnit));
+      settingsAdminLoginWindowValue.value = String(windowSeconds / windowUnit);
+      const maxFailures = Number(config.max_failures) || 5;
+      settingsAdminLoginMaxFailures.value = String(maxFailures);
+      const autoBan = config.auto_ban || {};
+      settingsAdminLoginAutoBanEnabled.checked = Boolean(autoBan.enabled);
+      const banSeconds = Number(autoBan.duration_seconds);
+      let banUnit = 3600;
+      if (banSeconds === 0) {
+        banUnit = 0;
+      } else if (banSeconds > 0) {
+        banUnit = 1;
+        if (banSeconds % 86400 === 0) {
+          banUnit = 86400;
+        } else if (banSeconds % 3600 === 0) {
+          banUnit = 3600;
+        } else if (banSeconds % 60 === 0) {
+          banUnit = 60;
+        }
+      }
+      settingsAdminLoginBanUnit.setValue(String(banUnit));
+      settingsAdminLoginBanValue.value = banUnit === 0
+        ? "1"
+        : String((banSeconds > 0 ? banSeconds : 3600) / banUnit);
+      adminLoginProtectionControlsDirty = false;
+      renderAdminLoginBans(settings.admin_login_bans);
+      updateAdminLoginProtectionFields();
     }
 
     function renderSettings(settings) {
       renderAdminPortSettings(settings);
-      renderProtectionSettings(settings);
       renderPasswordSettings(settings);
+      renderAdminLoginProtectionSettings(settings);
       settingsPersistentSessions.checked = Boolean(settings.persistent_sessions);
       renderGeoIPStatus(settings);
     }
@@ -5800,7 +6311,6 @@
 
     async function loadSettings() {
       saveAdminPortButton.disabled = true;
-      saveProtectionSettingsButton.disabled = true;
       updatePasswordButton.disabled = true;
       try {
         const settings = await request("/api/settings");
@@ -5809,15 +6319,14 @@
         settingsNewPassword.value = "";
         settingsConfirmPassword.value = "";
         setFormMessage(adminPortMessage, "");
-        setFormMessage(settingsProtectionMessage, "");
         setFormMessage(settingsPasswordMessage, "");
         setFormMessage(settingsPersistentSessionsMessage, "");
+        setFormMessage(settingsAdminLoginProtectionMessage, "");
         setFormMessage(geoIPMessage, "");
       } catch (error) {
         showToast(`加载配置失败：${error.message}`, "error");
       } finally {
         saveAdminPortButton.disabled = false;
-        saveProtectionSettingsButton.disabled = false;
         updatePasswordButton.disabled = false;
       }
     }
@@ -6227,7 +6736,16 @@
         return "拒绝";
       }
       if (branch && branch.behavior === "auth") {
-        return "认证";
+        const auth = branch.auth;
+        if (!auth) {
+          return "认证";
+        }
+        let summary = `认证失败 ${auth.max_failures} 次/${formatWindowSeconds(auth.failure_window_seconds)}`;
+        const autoBlacklist = auth.auto_blacklist;
+        if (autoBlacklist && autoBlacklist.enabled) {
+          summary += ` · 失败拉黑 ${formatBlacklistDuration(autoBlacklist.duration_seconds)}`;
+        }
+        return summary;
       }
       if (branch && branch.behavior === "rate_limit" && branch.rate_limit) {
         let summary = `限频 ${branch.rate_limit.max_attempts} 次/${formatWindowSeconds(branch.rate_limit.window_seconds)}`;
@@ -6245,7 +6763,16 @@
         return { label: "拒绝", className: "deny" };
       }
       if (branch && branch.behavior === "auth") {
-        return { label: "认证", className: "auth" };
+        const auth = branch.auth;
+        if (!auth) {
+          return { label: "认证", className: "auth" };
+        }
+        let label = `认证失败 ${auth.max_failures} 次/${formatWindowSeconds(auth.failure_window_seconds)}`;
+        const autoBlacklist = auth.auto_blacklist;
+        if (autoBlacklist && autoBlacklist.enabled) {
+          label += ` · 失败拉黑 ${formatBlacklistDuration(autoBlacklist.duration_seconds)}`;
+        }
+        return { label, className: "auth" };
       }
       if (branch && branch.behavior === "rate_limit" && branch.rate_limit) {
         let label = `每 ${formatWindowSeconds(branch.rate_limit.window_seconds)} 最多 ${branch.rate_limit.max_attempts} 次`;
@@ -6362,18 +6889,6 @@
       );
     }
 
-    function renderSettingsProtectionPicker() {
-      renderProtectionPicker(
-        editingAdminProtectionIDs,
-        settingsProtectionDropdown,
-        settingsProtectionAddButton,
-        settingsProtectionList,
-        settingsProtectionEmpty,
-        renderSettingsProtectionPicker,
-        false
-      );
-    }
-
     function createProtectionCell(rule) {
       const cell = document.createElement("td");
       const refs = document.createElement("div");
@@ -6439,13 +6954,6 @@
           meta: unit.meta,
         });
       }
-      if (currentAdminProtectionRuleIDs.includes(protectionRule.id)) {
-        usages.push({
-          name: "管理界面",
-          meta: "管理页面访问防护",
-        });
-      }
-
       if (usages.length === 0) {
         const empty = document.createElement("span");
         empty.className = "ref-empty";
@@ -7510,6 +8018,12 @@
           verifyTag.textContent = "不验证上游证书";
           upstreamCell.append(verifyTag);
         }
+        if (rule.upstream_http2) {
+          const http2Tag = document.createElement("span");
+          http2Tag.className = "proxy-protection-tag";
+          http2Tag.textContent = "上游 HTTP/2";
+          upstreamCell.append(http2Tag);
+        }
         row.append(upstreamCell);
         row.append(createReverseProxyRuleProtectionCell(site, rule));
 
@@ -8120,6 +8634,7 @@
         reverseProxyRuleRewriteHostCheckbox.checked = Boolean(rule.rewrite_host);
         reverseProxyRuleXForwardedCheckbox.checked = rule.x_forwarded !== false;
         reverseProxyRuleInsecureSkipVerifyCheckbox.checked = Boolean(rule.insecure_skip_verify);
+        reverseProxyRuleUpstreamHTTP2Checkbox.checked = Boolean(rule.upstream_http2);
         reverseProxyRuleDNSSyncTouched = true;
         reverseProxyRuleDNSSyncCheckbox.checked = Boolean(rule.dns_sync);
         renderReverseProxyRuleDomainOptions(rule.domains || []);
@@ -8132,6 +8647,7 @@
         reverseProxyRuleRewriteHostCheckbox.checked = false;
         reverseProxyRuleXForwardedCheckbox.checked = true;
         reverseProxyRuleInsecureSkipVerifyCheckbox.checked = false;
+        reverseProxyRuleUpstreamHTTP2Checkbox.checked = false;
         reverseProxyRuleDNSSyncTouched = false;
         reverseProxyRuleDNSSyncCheckbox.checked = false;
         renderReverseProxyRuleDomainOptions();
@@ -8174,6 +8690,7 @@
           rewrite_host: reverseProxyRuleRewriteHostCheckbox.checked,
           x_forwarded: reverseProxyRuleXForwardedCheckbox.checked,
           insecure_skip_verify: reverseProxyRuleInsecureSkipVerifyCheckbox.checked,
+          upstream_http2: reverseProxyRuleUpstreamHTTP2Checkbox.checked,
           dns_sync: reverseProxyRuleDNSSyncCheckbox.checked,
           protection_rule_ids: [...reverseProxyRuleProtectionIDs],
         },
@@ -8250,6 +8767,61 @@
       recordRuleFilter.setOptions([{ value: "", label: "全部规则" }, ...mapped], recordRuleFilter.value);
     }
 
+    function formatRecordDateTimeLocal(date) {
+      const pad = (part) => String(part).padStart(2, "0");
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    }
+
+    function formatRecordRangeDate(date) {
+      const pad = (part) => String(part).padStart(2, "0");
+      const base = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      return date.getSeconds() ? `${base}:${pad(date.getSeconds())}` : base;
+    }
+
+    function recordTimeRangeLabel(range) {
+      return `自定义：${formatRecordRangeDate(range.start)} ~ ${formatRecordRangeDate(range.end)}`;
+    }
+
+    function setRecordTimeFilterOptions(selectedValue, customLabel = "高级时间选择…") {
+      const options = recordTimeFilterOptions.map((option) => (
+        option.value === "custom" ? { ...option, label: customLabel } : option
+      ));
+      recordTimeFilter.setOptions(options, selectedValue);
+    }
+
+    function handleRecordTimeFilterChange(value) {
+      if (value === "custom") {
+        openRecordsTimeRangeDialog();
+        return;
+      }
+      lastRecordsTimeFilterValue = value;
+      recordsCustomTimeRange = null;
+      setRecordTimeFilterOptions(value);
+      recordsPage = 1;
+      loadRecords();
+    }
+
+    function openRecordsTimeRangeDialog() {
+      const end = recordsCustomTimeRange?.end || new Date();
+      const start = recordsCustomTimeRange?.start || new Date(end.getTime() - 24 * 60 * 60 * 1000);
+      recordsTimeRangeStart.value = formatRecordDateTimeLocal(start);
+      recordsTimeRangeEnd.value = formatRecordDateTimeLocal(end);
+      recordsTimeRangeEnd.min = recordsTimeRangeStart.value;
+      recordsTimeRangeMessage.textContent = "";
+      recordsTimeRangeDialog.showModal();
+      recordsTimeRangeStart.focus();
+    }
+
+    function cancelRecordsTimeRangeDialog() {
+      const customLabel = lastRecordsTimeFilterValue === "custom" && recordsCustomTimeRange
+        ? recordTimeRangeLabel(recordsCustomTimeRange)
+        : "高级时间选择…";
+      setRecordTimeFilterOptions(lastRecordsTimeFilterValue, customLabel);
+      if (recordsTimeRangeDialog.open) {
+        recordsTimeRangeDialog.close();
+      }
+    }
+
     function renderRecords() {
       hideProtectionTooltip();
       const records = currentRecords;
@@ -8259,6 +8831,7 @@
       const totalPages = Math.ceil(total / pageSize);
       const hasFilters = Boolean(
         recordsSearchInput.value.trim() ||
+        recordTimeFilter.value ||
         recordKindFilter.value ||
         recordResultFilter.value ||
         recordRuleFilter.value
@@ -8353,6 +8926,15 @@
       const keyword = recordsSearchInput.value.trim();
       if (keyword) {
         params.set("keyword", keyword);
+      }
+      if (recordTimeFilter.value === "custom" && recordsCustomTimeRange) {
+        params.set("start", recordsCustomTimeRange.start.toISOString());
+        params.set("end", new Date(recordsCustomTimeRange.end.getTime() + 999).toISOString());
+      } else {
+        const timeRangeMs = Number(recordTimeFilter.value);
+        if (timeRangeMs > 0) {
+          params.set("start", new Date(Date.now() - timeRangeMs).toISOString());
+        }
       }
       if (recordKindFilter.value) {
         params.set("kind", recordKindFilter.value);
@@ -10361,16 +10943,20 @@
       };
     }
 
-    function protectionRateElements(prefix) {
+    function protectionBehaviorElements(prefix) {
       if (prefix === "on-match") {
         return {
           behavior: protectionOnMatchBehavior,
+          authRateEnabledRow: protectionOnMatchAuthRateEnabled,
+          authRateEnabled: protectionOnMatchAuthRateEnabledCheckbox,
           rate: protectionOnMatchRate,
           windowValue: protectionOnMatchWindowValue,
           windowUnit: protectionOnMatchWindowUnit,
+          countLabel: protectionOnMatchCountLabel,
           maxAttempts: protectionOnMatchMaxAttempts,
           autoBlacklist: protectionOnMatchAutoBlacklist,
           blacklistEnabled: protectionOnMatchAutoBlacklistEnabled,
+          autoBlacklistLabel: protectionOnMatchAutoBlacklistLabel,
           blacklistDuration: protectionOnMatchBlacklistDuration,
           blacklistValue: protectionOnMatchBlacklistValue,
           blacklistUnit: protectionOnMatchBlacklistUnit,
@@ -10378,12 +10964,16 @@
       }
       return {
         behavior: protectionOnMissBehavior,
+        authRateEnabledRow: protectionOnMissAuthRateEnabled,
+        authRateEnabled: protectionOnMissAuthRateEnabledCheckbox,
         rate: protectionOnMissRate,
         windowValue: protectionOnMissWindowValue,
         windowUnit: protectionOnMissWindowUnit,
+        countLabel: protectionOnMissCountLabel,
         maxAttempts: protectionOnMissMaxAttempts,
         autoBlacklist: protectionOnMissAutoBlacklist,
         blacklistEnabled: protectionOnMissAutoBlacklistEnabled,
+        autoBlacklistLabel: protectionOnMissAutoBlacklistLabel,
         blacklistDuration: protectionOnMissBlacklistDuration,
         blacklistValue: protectionOnMissBlacklistValue,
         blacklistUnit: protectionOnMissBlacklistUnit,
@@ -10391,11 +10981,24 @@
     }
 
     function updateBehaviorFields(prefix) {
-      const elements = protectionRateElements(prefix);
+      const elements = protectionBehaviorElements(prefix);
       const rateLimited = elements.behavior.value === "rate_limit";
-      elements.rate.hidden = !rateLimited;
-      elements.autoBlacklist.hidden = !rateLimited;
-      const showBlacklistDuration = rateLimited && elements.blacklistEnabled.checked;
+      const authBehavior = elements.behavior.value === "auth";
+      const authLimited = authBehavior && elements.authRateEnabled.checked;
+      const limited = rateLimited || authLimited;
+      elements.authRateEnabledRow.hidden = !authBehavior;
+      if (authBehavior && !elements.authRateEnabled.checked) {
+        elements.blacklistEnabled.checked = false;
+      }
+      elements.rate.hidden = !limited;
+      elements.autoBlacklist.hidden = !limited;
+      elements.countLabel.textContent = authBehavior ? "认证失败" : "最多";
+      elements.autoBlacklistLabel.textContent = authBehavior
+        ? "达到认证失败限流后自动加入黑名单"
+        : "超限后自动加入黑名单";
+      elements.windowValue.setAttribute("aria-label", authBehavior ? "认证失败统计时间" : "频率时间");
+      elements.maxAttempts.setAttribute("aria-label", authBehavior ? "最大认证失败次数" : "最多次数");
+      const showBlacklistDuration = limited && elements.blacklistEnabled.checked;
       elements.blacklistDuration.hidden = !showBlacklistDuration;
       elements.blacklistValue.disabled = !showBlacklistDuration || elements.blacklistUnit.value === "0";
     }
@@ -10404,22 +11007,44 @@
       blacklistDurationValue.disabled = manualBlacklistDurationUnit.value === "0";
     }
 
+    function setProtectionDefaultInputs(elements, behavior) {
+      const auth = behavior === "auth";
+      elements.authRateEnabled.checked = false;
+      elements.windowUnit.setValue(auth ? "60" : "1");
+      elements.windowValue.value = auth ? "5" : "60";
+      elements.maxAttempts.value = auth ? "5" : "10";
+      elements.blacklistEnabled.checked = false;
+      elements.blacklistUnit.setValue("3600");
+      elements.blacklistValue.value = "1";
+    }
+
+    function selectBehaviorValues(prefix) {
+      const elements = protectionBehaviorElements(prefix);
+      setProtectionDefaultInputs(elements, elements.behavior.value);
+      updateBehaviorFields(prefix);
+    }
+
     function setBehaviorInputs(prefix, branch) {
-      const elements = protectionRateElements(prefix);
+      const elements = protectionBehaviorElements(prefix);
       const behavior = branch && branch.behavior ? branch.behavior : "pass";
       elements.behavior.setValue(behavior);
-      const rateLimit = branch && branch.rate_limit;
-      if (rateLimit) {
+      const auth = behavior === "auth" && branch ? branch.auth : null;
+      const rateLimit = behavior === "rate_limit" && branch ? branch.rate_limit : null;
+      elements.authRateEnabled.checked = Boolean(auth);
+      const config = auth || rateLimit;
+      if (config) {
+        const windowSeconds = Number(auth ? config.failure_window_seconds : config.window_seconds);
+        const maxCount = Number(auth ? config.max_failures : config.max_attempts);
         let unit = 1;
-        if (rateLimit.window_seconds % 3600 === 0) {
+        if (windowSeconds % 3600 === 0) {
           unit = 3600;
-        } else if (rateLimit.window_seconds % 60 === 0) {
+        } else if (windowSeconds % 60 === 0) {
           unit = 60;
         }
         elements.windowUnit.setValue(String(unit));
-        elements.windowValue.value = String(rateLimit.window_seconds / unit);
-        elements.maxAttempts.value = String(rateLimit.max_attempts);
-        const autoBlacklist = rateLimit.auto_blacklist;
+        elements.windowValue.value = String(windowSeconds / unit);
+        elements.maxAttempts.value = String(maxCount);
+        const autoBlacklist = config.auto_blacklist;
         if (autoBlacklist && autoBlacklist.enabled) {
           elements.blacklistEnabled.checked = true;
           const durationSeconds = Number(autoBlacklist.duration_seconds) || 0;
@@ -10443,20 +11068,18 @@
           elements.blacklistValue.value = "1";
         }
       } else {
-        elements.windowUnit.setValue("1");
-        elements.windowValue.value = "60";
-        elements.maxAttempts.value = "10";
-        elements.blacklistEnabled.checked = false;
-        elements.blacklistUnit.setValue("3600");
-        elements.blacklistValue.value = "1";
+        setProtectionDefaultInputs(elements, behavior);
       }
       updateBehaviorFields(prefix);
     }
 
     function readBehavior(prefix) {
-      const elements = protectionRateElements(prefix);
+      const elements = protectionBehaviorElements(prefix);
       const behavior = elements.behavior.value;
-      if (behavior !== "rate_limit") {
+      if (behavior !== "rate_limit" && behavior !== "auth") {
+        return { value: { behavior } };
+      }
+      if (behavior === "auth" && !elements.authRateEnabled.checked) {
         return { value: { behavior } };
       }
       const amount = Number(elements.windowValue.value);
@@ -10488,6 +11111,16 @@
           enabled: true,
           duration_seconds: blacklistSeconds,
         };
+      }
+      if (behavior === "auth") {
+        const auth = {
+          failure_window_seconds: windowSeconds,
+          max_failures: maxAttempts,
+        };
+        if (autoBlacklist) {
+          auth.auto_blacklist = autoBlacklist;
+        }
+        return { value: { behavior, auth } };
       }
       const rateLimit = {
         window_seconds: windowSeconds,
@@ -10662,18 +11295,14 @@
         const reverseUsagePromise = activeView === "protection"
           ? loadReverseProxyProtectionUnits().catch(() => [])
           : Promise.resolve(currentReverseProxyProtectionUnits);
-        const [rulesData, protectionData, settingsData, proxyProtectionUnits] = await Promise.all([
+        const [rulesData, protectionData, proxyProtectionUnits] = await Promise.all([
           request("/api/rules"),
           request("/api/protection-rules"),
-          request("/api/settings"),
           reverseUsagePromise,
         ]);
         currentRules = Array.isArray(rulesData) ? rulesData : [];
         const list = Array.isArray(protectionData) ? protectionData : [];
         currentProtectionRules = list;
-        currentAdminProtectionRuleIDs = Array.isArray(settingsData.admin_protection_rule_ids)
-          ? [...settingsData.admin_protection_rule_ids]
-          : [];
         currentReverseProxyProtectionUnits = proxyProtectionUnits;
         protectionRulesLoaded = true;
         renderProtectionRules(list);
@@ -10853,6 +11482,47 @@
       }
     });
 
+    recordsTimeRangeStart.addEventListener("change", () => {
+      recordsTimeRangeEnd.min = recordsTimeRangeStart.value;
+    });
+    recordsTimeRangeCancelButton.addEventListener("click", cancelRecordsTimeRangeDialog);
+    recordsTimeRangeCloseButton.addEventListener("click", cancelRecordsTimeRangeDialog);
+    recordsTimeRangeDialog.addEventListener("click", (event) => {
+      if (event.target === recordsTimeRangeDialog) {
+        cancelRecordsTimeRangeDialog();
+      }
+    });
+    recordsTimeRangeDialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      cancelRecordsTimeRangeDialog();
+    });
+    recordsTimeRangeForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const start = new Date(recordsTimeRangeStart.value);
+      const end = new Date(recordsTimeRangeEnd.value);
+      if (Number.isNaN(start.getTime())) {
+        recordsTimeRangeMessage.textContent = "请选择开始时间。";
+        recordsTimeRangeStart.focus();
+        return;
+      }
+      if (Number.isNaN(end.getTime())) {
+        recordsTimeRangeMessage.textContent = "请选择结束时间。";
+        recordsTimeRangeEnd.focus();
+        return;
+      }
+      if (end.getTime() <= start.getTime()) {
+        recordsTimeRangeMessage.textContent = "结束时间必须晚于开始时间。";
+        recordsTimeRangeEnd.focus();
+        return;
+      }
+      recordsCustomTimeRange = { start, end };
+      lastRecordsTimeFilterValue = "custom";
+      setRecordTimeFilterOptions("custom", recordTimeRangeLabel(recordsCustomTimeRange));
+      recordsTimeRangeDialog.close();
+      recordsPage = 1;
+      loadRecords();
+    });
+
     refreshRecordsButton.addEventListener("click", () => loadRecords());
     recordsSearchInput.addEventListener("input", () => {
       window.clearTimeout(recordsSearchTimer);
@@ -10864,6 +11534,9 @@
     resetRecordsFiltersButton.addEventListener("click", () => {
       window.clearTimeout(recordsSearchTimer);
       recordsSearchInput.value = "";
+      recordsCustomTimeRange = null;
+      lastRecordsTimeFilterValue = "";
+      setRecordTimeFilterOptions("");
       recordKindFilter.setValue("");
       recordResultFilter.setValue("");
       recordRuleFilter.setValue("");
@@ -10928,15 +11601,122 @@
       }
     });
 
-    settingsProtectionAddButton.addEventListener("click", () => {
-      const selectedValue = settingsProtectionDropdown.value;
-      const id = Number(selectedValue);
-      if (!selectedValue || !Number.isInteger(id) || id < 0 || editingAdminProtectionIDs.includes(id)) {
+    async function saveAdminLoginProtectionSettings() {
+      adminLoginProtectionControlsDirty = true;
+      if (adminLoginProtectionSaving) {
+        adminLoginProtectionSavePending = true;
         return;
       }
-      editingAdminProtectionIDs.push(id);
-      renderSettingsProtectionPicker();
-      setFormMessage(settingsProtectionMessage, "");
+      const enabled = settingsAdminLoginProtectionEnabled.checked;
+      const persisted = currentAdminLoginProtectionConfig || {};
+      let windowSeconds = Number(persisted.window_seconds) || 300;
+      let maxFailures = Number(persisted.max_failures) || 5;
+      let autoBanEnabled = false;
+      let banDurationSeconds = Number(persisted.auto_ban?.duration_seconds);
+      if (!Number.isFinite(banDurationSeconds) || banDurationSeconds < 0) {
+        banDurationSeconds = 3600;
+      }
+      if (enabled) {
+        const windowAmount = Number(settingsAdminLoginWindowValue.value);
+        const windowUnit = Number(settingsAdminLoginWindowUnit.value);
+        windowSeconds = windowAmount * windowUnit;
+        if (!Number.isInteger(windowAmount) || windowAmount < 1 ||
+            !Number.isInteger(windowSeconds) || windowSeconds < 1 || windowSeconds > 2592000) {
+          settingsAdminLoginWindowValue.focus();
+          setFormMessage(settingsAdminLoginProtectionMessage, "登录失败统计时间必须是正整数，且总时长不超过 30 天。");
+          return;
+        }
+        maxFailures = Number(settingsAdminLoginMaxFailures.value);
+        if (!Number.isInteger(maxFailures) || maxFailures < 1 || maxFailures > 100000) {
+          settingsAdminLoginMaxFailures.focus();
+          setFormMessage(settingsAdminLoginProtectionMessage, "登录失败次数必须是 1 到 100000 之间的整数。");
+          return;
+        }
+        autoBanEnabled = settingsAdminLoginAutoBanEnabled.checked;
+        const banUnit = Number(settingsAdminLoginBanUnit.value);
+        if (banUnit === 0) {
+          banDurationSeconds = 0;
+        } else {
+          const banAmount = Number(settingsAdminLoginBanValue.value);
+          const candidateSeconds = banAmount * banUnit;
+          const validBanDuration = Number.isInteger(banAmount) && banAmount >= 1 &&
+            Number.isInteger(candidateSeconds) && candidateSeconds >= 1 && candidateSeconds <= 2592000;
+          if (autoBanEnabled && !validBanDuration) {
+            settingsAdminLoginBanValue.focus();
+            setFormMessage(settingsAdminLoginProtectionMessage, "自动封禁时长必须是正整数且不超过 30 天，也可以选择永久。");
+            return;
+          }
+          if (validBanDuration) {
+            banDurationSeconds = candidateSeconds;
+          }
+        }
+      }
+      adminLoginProtectionControlsDirty = false;
+      adminLoginProtectionSaving = true;
+      setFormMessage(settingsAdminLoginProtectionMessage, "");
+      try {
+        const settings = await request("/api/settings", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            admin_login_protection: {
+              enabled,
+              window_seconds: windowSeconds,
+              max_failures: maxFailures,
+              auto_ban: {
+                enabled: autoBanEnabled,
+                duration_seconds: banDurationSeconds,
+              },
+            },
+          }),
+        });
+        storeAdminLoginProtectionConfig(settings);
+        if (!adminLoginProtectionControlsDirty && !adminLoginProtectionSavePending) {
+          renderAdminLoginProtectionSettings(settings);
+        }
+      } catch (error) {
+        setFormMessage(settingsAdminLoginProtectionMessage, error.message);
+      } finally {
+        adminLoginProtectionSaving = false;
+        if (adminLoginProtectionSavePending) {
+          adminLoginProtectionSavePending = false;
+          saveAdminLoginProtectionSettings();
+        }
+      }
+    }
+
+    settingsAdminLoginProtectionEnabled.addEventListener("change", () => {
+      updateAdminLoginProtectionFields();
+      saveAdminLoginProtectionSettings();
+    });
+    settingsAdminLoginAutoBanEnabled.addEventListener("change", () => {
+      updateAdminLoginProtectionFields();
+      saveAdminLoginProtectionSettings();
+    });
+    for (const input of [
+      settingsAdminLoginWindowValue,
+      settingsAdminLoginMaxFailures,
+      settingsAdminLoginBanValue,
+    ]) {
+      input.addEventListener("input", () => {
+        adminLoginProtectionControlsDirty = true;
+      });
+      input.addEventListener("blur", saveAdminLoginProtectionSettings);
+    }
+    refreshAdminLoginBansButton.addEventListener("click", async () => {
+      refreshAdminLoginBansButton.disabled = true;
+      try {
+        const bans = await request("/api/admin-login-bans");
+        renderAdminLoginBans(bans);
+      } catch (error) {
+        showToast(`刷新登录封禁失败：${error.message}`, "error");
+      } finally {
+        refreshAdminLoginBansButton.disabled = false;
+      }
+    });
+    adminLoginProtectionForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      saveAdminLoginProtectionSettings();
     });
 
     settingsPersistentSessions.addEventListener("change", async () => {
@@ -10982,24 +11762,6 @@
         showToast(error.message, "error");
       } finally {
         saveAdminPortButton.disabled = false;
-      }
-    });
-
-    saveProtectionSettingsButton.addEventListener("click", async () => {
-      saveProtectionSettingsButton.disabled = true;
-      setFormMessage(settingsProtectionMessage, "");
-      try {
-        const settings = await request("/api/settings", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ admin_protection_rule_ids: [...editingAdminProtectionIDs] }),
-        });
-        renderProtectionSettings(settings);
-        showToast("管理界面防护规则已保存。");
-      } catch (error) {
-        showToast(error.message, "error");
-      } finally {
-        saveProtectionSettingsButton.disabled = false;
       }
     });
 
@@ -11074,46 +11836,6 @@
       } catch (error) {
         showToast(error.message, "error");
       } finally {
-        updatePasswordButton.disabled = false;
-      }
-    });
-
-    clearPasswordButton.addEventListener("click", async () => {
-      if (currentPasswordEnabled && !settingsOldPassword.value) {
-        setFormMessage(settingsPasswordMessage, "请先输入旧密码。");
-        settingsOldPassword.focus();
-        return;
-      }
-      const confirmed = await confirmAction({
-        title: "清除访问密码",
-        message: "确定清除管理界面访问密码吗？清除后访问管理页面将不再要求输入密码。",
-        confirmText: "清除",
-      });
-      if (!confirmed) {
-        return;
-      }
-      clearPasswordButton.disabled = true;
-      updatePasswordButton.disabled = true;
-      setFormMessage(settingsPasswordMessage, "");
-      try {
-        const payload = { clear_admin_password: true };
-        if (currentPasswordEnabled) {
-          payload.old_password = settingsOldPassword.value;
-        }
-        const settings = await request("/api/settings", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        renderPasswordSettings(settings);
-        settingsOldPassword.value = "";
-        settingsNewPassword.value = "";
-        settingsConfirmPassword.value = "";
-        showToast("管理界面访问密码已清除。");
-      } catch (error) {
-        showToast(error.message, "error");
-      } finally {
-        clearPasswordButton.disabled = false;
         updatePasswordButton.disabled = false;
       }
     });
@@ -11383,6 +12105,10 @@
       title: "不验证上游证书",
       detail: "勾选：跳过上游 HTTPS 证书校验，仅用于自签名证书；不勾选：正常校验上游证书与域名。",
     });
+    attachCheckboxTooltip(reverseProxyRuleUpstreamHTTP2Checkbox.closest("label"), {
+      title: "上游启用 HTTP/2",
+      detail: "仅对 HTTPS 上游生效，默认关闭（HTTP/1.1 多连接池）。适合上游支持 HTTP/2，且同一上游需承载大量并发流、跨公网高延迟或希望减少 TCP 连接数的场景；若为局域网/本机回环，或主要是 1KB 左右小响应、高 RPS 的短请求，开启后请求会集中在一条 TLS 连接并增加帧/HPACK/流控开销，吞吐可能下降约 40%、延迟与 CPU 升高，建议保持关闭。",
+    });
     attachCheckboxTooltip(reverseProxyRuleDNSSyncField, () => ({
       title: "DNS同步",
       detail: reverseProxyRuleDNSSyncField.dataset.tooltipDetail || "勾选后自动创建并同步动态 A 记录",
@@ -11460,6 +12186,8 @@
     ddnsRecordForm.addEventListener("input", () => setFormMessage(ddnsRecordFormMessage, ""));
     ddnsRecordDynamicCheckbox.addEventListener("change", () => updateDDNSDynamicValueState());
     for (const [prefix, checkbox] of [
+      ["on-match", protectionOnMatchAuthRateEnabledCheckbox],
+      ["on-miss", protectionOnMissAuthRateEnabledCheckbox],
       ["on-match", protectionOnMatchAutoBlacklistEnabled],
       ["on-miss", protectionOnMissAutoBlacklistEnabled],
     ]) {

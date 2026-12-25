@@ -18,7 +18,19 @@ const (
 	adminPasswordIterations = 120000
 	adminPasswordSaltBytes  = 16
 	adminPasswordKeyBytes   = 32
+
+	// defaultAdminPasswordHash 是默认密码 abcd.1234 的 PBKDF2 哈希。
+	defaultAdminPasswordHash = "pbkdf2-sha256$120000$bmV0ZWRnZW1hbmFnZXIhIQ$bNsjt1d2akxdHLTComgGATRajwRHSNifIlY0upK5rCM"
 )
+
+// ResolveAdminPasswordHash 在配置未设置密码时返回强制默认密码的哈希。
+func ResolveAdminPasswordHash(encoded string) string {
+	encoded = strings.TrimSpace(encoded)
+	if encoded == "" {
+		return defaultAdminPasswordHash
+	}
+	return encoded
+}
 
 // HashAdminPassword 生成用于配置持久化的加盐 PBKDF2-SHA256 密码哈希。
 func HashAdminPassword(password string) (string, error) {

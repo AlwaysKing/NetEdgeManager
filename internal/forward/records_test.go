@@ -39,6 +39,46 @@ func TestRecordStoreKeepsLatestRecords(t *testing.T) {
 	}
 }
 
+func TestRecordStoreFiltersByTime(t *testing.T) {
+	store := newRecordStore(10)
+	now := time.Now()
+	for index := 4; index >= 1; index-- {
+		store.add(ForwardRecord{StartedAt: now.Add(-time.Duration(index) * time.Minute), RuleName: fmt.Sprintf("rule-%d", index)})
+	}
+	page := store.queryMemory(ForwardRecordQuery{
+		Page:     1,
+		PageSize: 10,
+		StartAt:  now.Add(-150 * time.Second),
+	})
+	if page.Total != 2 || len(page.Records) != 2 {
+		t.Fatalf("开始时间过滤结果 = %#v", page)
+	}
+	for _, record := range page.Records {
+		if record.StartedAt.Before(now.Add(-150 * time.Second)) {
+			t.Fatalf("开始时间过滤包含过早记录: %#v", record)
+		}
+	}
+	page = store.queryMemory(ForwardRecordQuery{
+		Page:     1,
+		PageSize: 10,
+		EndAt:    now.Add(-150 * time.Second),
+	})
+	if page.Total != 2 || len(page.Records) != 2 {
+		t.Fatalf("结束时间过滤结果 = %#v", page)
+	}
+	for _, record := range page.Records {
+		if record.StartedAt.After(now.Add(-150 * time.Second)) {
+			t.Fatalf("结束时间过滤包含过晚记录: %#v", record)
+		}
+	}
+
+	startedAt := time.UnixMilli(1700000000123).Add(800 * time.Microsecond)
+	endAt := time.UnixMilli(1700000000123).Add(999 * time.Microsecond)
+	if !matchesRecordQuery(ForwardRecord{StartedAt: startedAt}, ForwardRecordQuery{EndAt: endAt}) {
+		t.Fatal("内存查询应与数据库一样按毫秒比较时间边界")
+	}
+}
+
 func TestDescribeClientLocation(t *testing.T) {
 	locator := fakeGeoLocator{
 		"203.0.113.10": {Country: "CN", CountryName: "中国", Subdivision: "SH", SubdivisionName: "Shanghai"},
@@ -102,10 +142,10 @@ func TestManagerAddsReverseProxyRecord(t *testing.T) {
 }
 
 func TestDatabaseRecordStorePersistsAndUpdates(t *testing.T) {
-	databasePath := filepath.Join(t.TempDir(), "config.db")
-	database, err := OpenDatabase(databasePath)
+	databasePath := filepath.Join(t.TempDir(), "records.db")
+	database, err := OpenRecordDatabase(databasePath)
 	if err != nil {
-		t.Fatalf("OpenDatabase() error = %v", err)
+		t.Fatalf("OpenRecordDatabase() error = %v", err)
 	}
 	store := newDatabaseRecordStore(database)
 	id, err := store.add(ForwardRecord{StartedAt: time.Now(), Protocol: protocolUDP, RuleID: 1, RuleName: "database", LocalPort: 8080, Client: "127.0.0.1:41000", Target: "127.0.0.1:9000", Result: RecordResultActive})
@@ -119,7 +159,7 @@ func TestDatabaseRecordStorePersistsAndUpdates(t *testing.T) {
 		t.Fatalf("database.Close() error = %v", err)
 	}
 
-	reopened, err := OpenDatabase(databasePath)
+	reopened, err := OpenRecordDatabase(databasePath)
 	if err != nil {
 		t.Fatalf("重新打开数据库失败: %v", err)
 	}
@@ -138,9 +178,9 @@ func TestDatabaseRecordStorePersistsAndUpdates(t *testing.T) {
 }
 
 func TestDatabaseRecordStoreRecoversActiveRecords(t *testing.T) {
-	database, err := OpenDatabase(filepath.Join(t.TempDir(), "config.db"))
+	database, err := OpenRecordDatabase(filepath.Join(t.TempDir(), "records.db"))
 	if err != nil {
-		t.Fatalf("OpenDatabase() error = %v", err)
+		t.Fatalf("OpenRecordDatabase() error = %v", err)
 	}
 	defer database.Close()
 	store := newDatabaseRecordStore(database)
@@ -160,9 +200,9 @@ func TestDatabaseRecordStoreRecoversActiveRecords(t *testing.T) {
 }
 
 func TestDatabaseRecordStoreRetentionPolicy(t *testing.T) {
-	database, err := OpenDatabase(filepath.Join(t.TempDir(), "config.db"))
+	database, err := OpenRecordDatabase(filepath.Join(t.TempDir(), "records.db"))
 	if err != nil {
-		t.Fatalf("OpenDatabase() error = %v", err)
+		t.Fatalf("OpenRecordDatabase() error = %v", err)
 	}
 	defer database.Close()
 	store := newDatabaseRecordStore(database)
@@ -206,9 +246,9 @@ func TestDatabaseRecordStoreRetentionPolicy(t *testing.T) {
 }
 
 func TestDatabaseRecordStoreQueryPagingAndFilters(t *testing.T) {
-	database, err := OpenDatabase(filepath.Join(t.TempDir(), "config.db"))
+	database, err := OpenRecordDatabase(filepath.Join(t.TempDir(), "records.db"))
 	if err != nil {
-		t.Fatalf("OpenDatabase() error = %v", err)
+		t.Fatalf("OpenRecordDatabase() error = %v", err)
 	}
 	defer database.Close()
 	store := newDatabaseRecordStore(database)
@@ -252,12 +292,21 @@ func TestDatabaseRecordStoreQueryPagingAndFilters(t *testing.T) {
 	if err != nil || filtered.Total != 2 {
 		t.Fatalf("按中文状态过滤 = %#v err=%v", filtered, err)
 	}
+	filtered, err = store.query(ForwardRecordQuery{
+		Page:     1,
+		PageSize: 10,
+		StartAt:  now.Add(-150 * time.Second),
+		EndAt:    now.Add(-30 * time.Second),
+	})
+	if err != nil || filtered.Total != 2 {
+		t.Fatalf("按时间范围过滤 = %#v err=%v", filtered, err)
+	}
 }
 
 func TestDatabaseRecordStoreKindsAndRuleFilters(t *testing.T) {
-	database, err := OpenDatabase(filepath.Join(t.TempDir(), "config.db"))
+	database, err := OpenRecordDatabase(filepath.Join(t.TempDir(), "records.db"))
 	if err != nil {
-		t.Fatalf("OpenDatabase() error = %v", err)
+		t.Fatalf("OpenRecordDatabase() error = %v", err)
 	}
 	defer database.Close()
 	store := newDatabaseRecordStore(database)
@@ -301,7 +350,7 @@ func TestDatabaseRecordStoreKindsAndRuleFilters(t *testing.T) {
 }
 
 func TestDatabaseRecordStoreMigratesKindColumn(t *testing.T) {
-	databasePath := filepath.Join(t.TempDir(), "config.db")
+	databasePath := filepath.Join(t.TempDir(), "records.db")
 	legacy, err := sql.Open("sqlite", databasePath)
 	if err != nil {
 		t.Fatalf("sql.Open() error = %v", err)
@@ -338,9 +387,9 @@ func TestDatabaseRecordStoreMigratesKindColumn(t *testing.T) {
 		t.Fatalf("关闭旧版数据库失败: %v", err)
 	}
 
-	database, err := OpenDatabase(databasePath)
+	database, err := OpenRecordDatabase(databasePath)
 	if err != nil {
-		t.Fatalf("OpenDatabase() error = %v", err)
+		t.Fatalf("OpenRecordDatabase() error = %v", err)
 	}
 	defer database.Close()
 	page, err := newDatabaseRecordStore(database).query(ForwardRecordQuery{Page: 1, PageSize: 10})
@@ -349,13 +398,19 @@ func TestDatabaseRecordStoreMigratesKindColumn(t *testing.T) {
 	}
 }
 
-func TestSharedDatabaseSerializesConfigAndRecordWrites(t *testing.T) {
-	database, err := OpenDatabase(filepath.Join(t.TempDir(), "config.db"))
+func TestSeparatedDatabasesAllowConcurrentConfigAndRecordWrites(t *testing.T) {
+	directory := t.TempDir()
+	database, err := OpenDatabase(filepath.Join(directory, "config.db"))
 	if err != nil {
 		t.Fatalf("OpenDatabase() error = %v", err)
 	}
 	defer database.Close()
-	store := newDatabaseRecordStore(database)
+	recordDatabase, err := OpenRecordDatabase(filepath.Join(directory, "records.db"))
+	if err != nil {
+		t.Fatalf("OpenRecordDatabase() error = %v", err)
+	}
+	defer recordDatabase.Close()
+	store := newDatabaseRecordStore(recordDatabase)
 	recordID, err := store.add(ForwardRecord{StartedAt: time.Now(), RuleName: "concurrent", Result: RecordResultActive})
 	if err != nil {
 		t.Fatalf("add() error = %v", err)
@@ -386,6 +441,6 @@ func TestSharedDatabaseSerializesConfigAndRecordWrites(t *testing.T) {
 	waitGroup.Wait()
 	close(errorsCh)
 	for writeErr := range errorsCh {
-		t.Fatalf("共享数据库并发写入失败: %v", writeErr)
+		t.Fatalf("独立数据库并发写入失败: %v", writeErr)
 	}
 }

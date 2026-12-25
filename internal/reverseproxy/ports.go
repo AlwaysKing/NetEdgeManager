@@ -739,7 +739,11 @@ func (manager *Manager) servePortRequest(
 	} else {
 		record.record.RuleName = "未匹配站点"
 	}
-	allowed, requiresAuth, authRuleID, authRuleName, reason := manager.authorizeRequest(protectionIDs, request.RemoteAddr, protectionScope)
+	allowed, requiresAuth, authRuleID, authRuleName, authConfig, reason := manager.authorizeRequest(
+		protectionIDs,
+		request.RemoteAddr,
+		protectionScope,
+	)
 	if !allowed {
 		writeDefaultForbiddenPage(writer, request)
 		result = forward.RecordResultBlocked
@@ -805,6 +809,7 @@ func (manager *Manager) servePortRequest(
 				originalURL,
 				authRuleID,
 				authRuleName,
+				authConfig,
 			)
 			if err != nil {
 				manager.logger.Error(

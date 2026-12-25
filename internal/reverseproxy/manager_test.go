@@ -23,6 +23,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -141,6 +142,7 @@ type fakeProtectionProvider struct {
 	valid        map[int]struct{}
 	allow        bool
 	requiresAuth bool
+	authConfig   forward.ProtectionAuthConfig
 	calls        []protectionCall
 }
 
@@ -148,6 +150,10 @@ func newFakeProtectionProvider(valid ...int) *fakeProtectionProvider {
 	provider := &fakeProtectionProvider{
 		valid: make(map[int]struct{}, len(valid)+1),
 		allow: true,
+		authConfig: forward.ProtectionAuthConfig{
+			FailureWindowSeconds: 120,
+			MaxFailures:          3,
+		},
 	}
 	provider.valid[forward.BuiltinBlacklistRuleID] = struct{}{}
 	for _, id := range valid {
@@ -169,7 +175,11 @@ func (provider *fakeProtectionProvider) ValidateReverseProxyProtectionRuleIDs(id
 	return provider.ValidateProtectionRuleIDs(ids)
 }
 
-func (provider *fakeProtectionProvider) AuthorizeReverseProxy(ids []int, ip net.IP, scope string) (bool, bool, int, string, string) {
+func (provider *fakeProtectionProvider) AuthorizeReverseProxy(
+	ids []int,
+	ip net.IP,
+	scope string,
+) (bool, bool, int, string, forward.ProtectionAuthConfig, string) {
 	provider.mu.Lock()
 	defer provider.mu.Unlock()
 	client := ""
@@ -183,11 +193,11 @@ func (provider *fakeProtectionProvider) AuthorizeReverseProxy(ids []int, ip net.
 	})
 	if provider.allow {
 		if provider.requiresAuth {
-			return true, true, 1, "认证规则", ""
+			return true, true, 1, "认证规则", provider.authConfig, ""
 		}
-		return true, false, 0, "", ""
+		return true, false, 0, "", forward.ProtectionAuthConfig{}, ""
 	}
-	return false, false, 0, "", "测试拦截"
+	return false, false, 0, "", forward.ProtectionAuthConfig{}, "测试拦截"
 }
 
 type fakeAccessAuthProvider struct {
@@ -199,6 +209,7 @@ type fakeAccessAuthProvider struct {
 	originalURL     string
 	authRuleID      int
 	authRuleName    string
+	authConfig      forward.ProtectionAuthConfig
 	handleChallenge bool
 	responseStatus  int
 	responseBody    string
@@ -210,13 +221,22 @@ func (provider *fakeAccessAuthProvider) ValidRequest(request *http.Request) bool
 
 func (provider *fakeAccessAuthProvider) StripRequestCredentials(request *http.Request) {}
 
-func (provider *fakeAccessAuthProvider) CreateChallenge(port int, protocol string, host string, originalURL string, authRuleID int, authRuleName string) (string, error) {
+func (provider *fakeAccessAuthProvider) CreateChallenge(
+	port int,
+	protocol string,
+	host string,
+	originalURL string,
+	authRuleID int,
+	authRuleName string,
+	authConfig forward.ProtectionAuthConfig,
+) (string, error) {
 	provider.createCalls++
 	provider.challengePort = port
 	provider.challengeHost = host
 	provider.originalURL = originalURL
 	provider.authRuleID = authRuleID
 	provider.authRuleName = authRuleName
+	provider.authConfig = authConfig
 	provider.challengeURL = protocol + "://" + host + "/random-auth-path?return_to=" + originalURL
 	return provider.challengeURL, nil
 }
@@ -294,7 +314,9 @@ func TestReverseProxyAuthBehaviorRedirectsBeforeUpstream(t *testing.T) {
 		accessAuth.challengePort != 8080 ||
 		accessAuth.challengeHost != "www.a.com:8080" ||
 		accessAuth.authRuleID != 1 ||
-		accessAuth.authRuleName != "认证规则" {
+		accessAuth.authRuleName != "认证规则" ||
+		accessAuth.authConfig.FailureWindowSeconds != 120 ||
+		accessAuth.authConfig.MaxFailures != 3 {
 		t.Fatalf("Challenge 参数 = %#v", accessAuth)
 	}
 	if got := recorder.Header().Get("Location"); got != accessAuth.challengeURL {
@@ -1242,6 +1264,7 @@ func TestRuleCRUDPersistenceAndProtectionUsage(t *testing.T) {
 		RewriteHost:        pointerBool(true),
 		XForwarded:         pointerBool(false),
 		InsecureSkipVerify: pointerBool(true),
+		UpstreamHTTP2:      pointerBool(true),
 		DNSSync:            pointerBool(true),
 	}); err != nil {
 		t.Fatalf("UpdateRule() error = %v", err)
@@ -1253,6 +1276,7 @@ func TestRuleCRUDPersistenceAndProtectionUsage(t *testing.T) {
 		views[0].XForwarded == nil ||
 		*views[0].XForwarded ||
 		!views[0].InsecureSkipVerify ||
+		!views[0].UpstreamHTTP2 ||
 		!views[0].DNSSync ||
 		views[0].Status != StatusDisabled {
 		t.Fatalf("ListRules() after update = %#v, %v", views, err)
@@ -1277,6 +1301,7 @@ func TestRuleCRUDPersistenceAndProtectionUsage(t *testing.T) {
 		reopenedRules[0].XForwarded == nil ||
 		*reopenedRules[0].XForwarded ||
 		!reopenedRules[0].InsecureSkipVerify ||
+		!reopenedRules[0].UpstreamHTTP2 ||
 		!reopenedRules[0].DNSSync ||
 		len(reopenedRules[0].ProtectionRuleIDs) != 1 ||
 		reopenedRules[0].ProtectionRuleIDs[0] != 11 {
@@ -1764,6 +1789,242 @@ func TestSiteAndRuleValidation(t *testing.T) {
 		Upstream:  "http://127.0.0.1:8081",
 	}); err == nil || !strings.Contains(err.Error(), "同时被") {
 		t.Fatalf("CreateRule(duplicate host) error = %v", err)
+	}
+}
+
+func TestUpstreamTransportReusesIdleConnections(t *testing.T) {
+	const waveSize = 160
+
+	type waveGate struct {
+		arrived atomic.Int32
+		release chan struct{}
+		once    sync.Once
+	}
+	gates := []*waveGate{
+		{release: make(chan struct{})},
+		{release: make(chan struct{})},
+	}
+	var accepted atomic.Int64
+	upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		gate := gates[0]
+		if request.Header.Get("X-Test-Wave") == "2" {
+			gate = gates[1]
+		}
+		if gate.arrived.Add(1) == waveSize {
+			gate.once.Do(func() { close(gate.release) })
+		}
+		select {
+		case <-gate.release:
+		case <-time.After(5 * time.Second):
+		}
+		_, _ = writer.Write([]byte("ok"))
+	}))
+	upstream.Config.ConnState = func(connection net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			accepted.Add(1)
+		}
+	}
+	upstream.Start()
+	defer upstream.Close()
+
+	manager, _ := startTestManager(t, openTestDatabase(t), nil, nil)
+	if manager.transport.MaxIdleConns != upstreamMaxIdleConns || manager.transport.MaxIdleConnsPerHost != upstreamMaxIdleConnsPerHost {
+		t.Fatalf("upstream transport idle limits = %d/%d, want %d/%d", manager.transport.MaxIdleConns, manager.transport.MaxIdleConnsPerHost, upstreamMaxIdleConns, upstreamMaxIdleConnsPerHost)
+	}
+	proxyPort := freePort(t)
+	site, err := manager.Create(SiteInput{
+		Name:      "连接池测试",
+		Listeners: []Listener{{Port: proxyPort, Protocol: ProtocolHTTP}},
+		Domains:   []DomainBinding{{Domain: "pool.example.com"}},
+	})
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	if _, err := manager.CreateRule(site.ID, RuleInput{
+		Subdomain: "@",
+		Domains:   []string{"pool.example.com"},
+		Upstream:  upstream.URL,
+	}); err != nil {
+		t.Fatalf("CreateRule() error = %v", err)
+	}
+
+	clientTransport := &http.Transport{
+		MaxIdleConns:        512,
+		MaxIdleConnsPerHost: 512,
+		IdleConnTimeout:     90 * time.Second,
+		DisableCompression:  true,
+	}
+	defer clientTransport.CloseIdleConnections()
+	client := &http.Client{Transport: clientTransport, Timeout: 10 * time.Second}
+	proxyURL := fmt.Sprintf("http://127.0.0.1:%d/", proxyPort)
+	runWave := func(wave int) {
+		var waitGroup sync.WaitGroup
+		errorsChannel := make(chan error, waveSize)
+		for index := 0; index < waveSize; index++ {
+			waitGroup.Add(1)
+			go func() {
+				defer waitGroup.Done()
+				request, requestErr := http.NewRequest(http.MethodGet, proxyURL, nil)
+				if requestErr != nil {
+					errorsChannel <- requestErr
+					return
+				}
+				request.Host = "pool.example.com"
+				request.Header.Set("X-Test-Wave", strconv.Itoa(wave))
+				response, requestErr := client.Do(request)
+				if requestErr != nil {
+					errorsChannel <- requestErr
+					return
+				}
+				body, readErr := io.ReadAll(response.Body)
+				closeErr := response.Body.Close()
+				if readErr != nil || closeErr != nil || response.StatusCode != http.StatusOK || string(body) != "ok" {
+					errorsChannel <- fmt.Errorf("wave %d response status=%d body=%q read=%v close=%v", wave, response.StatusCode, body, readErr, closeErr)
+				}
+			}()
+		}
+		waitGroup.Wait()
+		close(errorsChannel)
+		for requestErr := range errorsChannel {
+			t.Fatalf("wave %d error = %v", wave, requestErr)
+		}
+	}
+
+	runWave(1)
+	firstAccepted := accepted.Load()
+	if firstAccepted != waveSize {
+		t.Fatalf("first wave upstream connections = %d, want %d", firstAccepted, waveSize)
+	}
+	time.Sleep(100 * time.Millisecond)
+	runWave(2)
+	secondAccepted := accepted.Load()
+	if secondAccepted != firstAccepted {
+		t.Fatalf("second wave opened %d new upstream connections (total %d), want reuse of %d idle connections", secondAccepted-firstAccepted, secondAccepted, firstAccepted)
+	}
+}
+
+func TestReverseProxyUpstreamTransportSelectionAndBufferPool(t *testing.T) {
+	manager, _ := startTestManager(t, openTestDatabase(t), nil, nil)
+	if manager.transport.ForceAttemptHTTP2 || manager.transport.TLSNextProto == nil {
+		t.Fatalf("default upstream transport HTTP/2 disabled = %v, TLSNextProto = %#v", manager.transport.ForceAttemptHTTP2, manager.transport.TLSNextProto)
+	}
+	if !manager.transportHTTP2.ForceAttemptHTTP2 || manager.transportHTTP2.TLSNextProto != nil {
+		t.Fatalf("HTTP/2 upstream transport ForceAttemptHTTP2 = %v, TLSNextProto = %#v", manager.transportHTTP2.ForceAttemptHTTP2, manager.transportHTTP2.TLSNextProto)
+	}
+	if manager.transport.MaxIdleConns != upstreamMaxIdleConns || manager.transportHTTP2.MaxIdleConnsPerHost != upstreamMaxIdleConnsPerHost {
+		t.Fatalf("upstream transport idle limits = %d/%d, want %d/%d", manager.transport.MaxIdleConns, manager.transportHTTP2.MaxIdleConnsPerHost, upstreamMaxIdleConns, upstreamMaxIdleConnsPerHost)
+	}
+
+	buffer := upstreamProxyBuffers.Get()
+	if len(buffer) != proxyCopyBufferSize {
+		t.Fatalf("upstream buffer length = %d, want %d", len(buffer), proxyCopyBufferSize)
+	}
+	upstreamProxyBuffers.Put(buffer)
+
+	site := Site{ID: 1, Name: "连接池测试", Domains: []DomainBinding{{Domain: "pool.example.com"}}}
+	plainRule := ProxyRule{ID: 1, Subdomain: "@", Upstream: "http://127.0.0.1:8080"}
+	plainProxy, err := manager.newReverseProxy(site, plainRule)
+	if err != nil {
+		t.Fatalf("newReverseProxy(plain) error = %v", err)
+	}
+	if plainProxy.BufferPool != upstreamProxyBuffers || plainProxy.Transport != manager.transport {
+		t.Fatalf("plain proxy BufferPool = %#v, Transport = %#v", plainProxy.BufferPool, plainProxy.Transport)
+	}
+
+	http2Rule := plainRule
+	http2Rule.UpstreamHTTP2 = true
+	http2Proxy, err := manager.newReverseProxy(site, http2Rule)
+	if err != nil {
+		t.Fatalf("newReverseProxy(http2) error = %v", err)
+	}
+	if http2Proxy.Transport != manager.transportHTTP2 {
+		t.Fatalf("HTTP/2 proxy Transport = %#v, want HTTP/2 transport", http2Proxy.Transport)
+	}
+
+	insecurePlainRule := plainRule
+	insecurePlainRule.InsecureSkipVerify = true
+	insecurePlainProxy, err := manager.newReverseProxy(site, insecurePlainRule)
+	if err != nil {
+		t.Fatalf("newReverseProxy(insecure plain) error = %v", err)
+	}
+	insecurePlainTransport, ok := insecurePlainProxy.Transport.(*http.Transport)
+	if !ok || insecurePlainTransport == manager.transport || insecurePlainTransport.TLSClientConfig == nil || !insecurePlainTransport.TLSClientConfig.InsecureSkipVerify || insecurePlainTransport.ForceAttemptHTTP2 || insecurePlainTransport.TLSNextProto == nil {
+		t.Fatalf("insecure plain transport = %#v", insecurePlainProxy.Transport)
+	}
+
+	insecureHTTP2Rule := http2Rule
+	insecureHTTP2Rule.InsecureSkipVerify = true
+	insecureHTTP2Proxy, err := manager.newReverseProxy(site, insecureHTTP2Rule)
+	if err != nil {
+		t.Fatalf("newReverseProxy(insecure http2) error = %v", err)
+	}
+	insecureHTTP2Transport, ok := insecureHTTP2Proxy.Transport.(*http.Transport)
+	if !ok || insecureHTTP2Transport == manager.transportHTTP2 || insecureHTTP2Transport.TLSClientConfig == nil || !insecureHTTP2Transport.TLSClientConfig.InsecureSkipVerify || !insecureHTTP2Transport.ForceAttemptHTTP2 || insecureHTTP2Transport.TLSNextProto != nil {
+		t.Fatalf("insecure HTTP/2 transport = %#v", insecureHTTP2Proxy.Transport)
+	}
+}
+
+func TestReverseProxyUpstreamHTTP2Negotiation(t *testing.T) {
+	backend := httptest.NewUnstartedServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		_, _ = writer.Write([]byte(request.Proto))
+	}))
+	backend.EnableHTTP2 = true
+	backend.StartTLS()
+	defer backend.Close()
+
+	manager, _ := startTestManager(t, openTestDatabase(t), nil, nil)
+	proxyPort := freePort(t)
+	site, err := manager.Create(SiteInput{
+		Name:      "上游协议测试",
+		Listeners: []Listener{{Port: proxyPort, Protocol: ProtocolHTTP}},
+		Domains:   []DomainBinding{{Domain: "protocol.example.com"}},
+	})
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	if _, err := manager.CreateRule(site.ID, RuleInput{
+		Subdomain:          "h1",
+		Domains:            []string{"protocol.example.com"},
+		Upstream:           backend.URL,
+		InsecureSkipVerify: true,
+	}); err != nil {
+		t.Fatalf("CreateRule(h1) error = %v", err)
+	}
+	if _, err := manager.CreateRule(site.ID, RuleInput{
+		Subdomain:          "h2",
+		Domains:            []string{"protocol.example.com"},
+		Upstream:           backend.URL,
+		InsecureSkipVerify: true,
+		UpstreamHTTP2:      true,
+	}); err != nil {
+		t.Fatalf("CreateRule(h2) error = %v", err)
+	}
+
+	client := &http.Client{Timeout: 5 * time.Second}
+	for _, testCase := range []struct {
+		host string
+		want string
+	}{
+		{host: "h1.protocol.example.com", want: "HTTP/1.1"},
+		{host: "h2.protocol.example.com", want: "HTTP/2.0"},
+	} {
+		request, err := http.NewRequest(http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d/", proxyPort), nil)
+		if err != nil {
+			t.Fatalf("NewRequest(%s) error = %v", testCase.host, err)
+		}
+		request.Host = testCase.host
+		response, err := client.Do(request)
+		if err != nil {
+			t.Fatalf("Do(%s) error = %v", testCase.host, err)
+		}
+		body, readErr := io.ReadAll(response.Body)
+		closeErr := response.Body.Close()
+		if readErr != nil || closeErr != nil {
+			t.Fatalf("read response(%s) read=%v close=%v", testCase.host, readErr, closeErr)
+		}
+		if response.StatusCode != http.StatusOK || string(body) != testCase.want {
+			t.Fatalf("upstream protocol(%s) = %d %q, want %q", testCase.host, response.StatusCode, body, testCase.want)
+		}
 	}
 }
 

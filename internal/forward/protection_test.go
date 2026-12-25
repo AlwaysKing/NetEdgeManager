@@ -72,6 +72,42 @@ func TestProtectionRulesNormalize(t *testing.T) {
 	}
 }
 
+func TestProtectionRulesNormalizeAuth(t *testing.T) {
+	rules := []ProtectionRule{
+		{
+			Conditions: []ProtectionCondition{{Type: ProtectionConditionAll}},
+			OnMatch: ProtectionBranch{
+				Behavior: ProtectionBehaviorAuth,
+				Auth: &ProtectionAuthConfig{
+					FailureWindowSeconds: 120,
+					MaxFailures:          3,
+					AutoBlacklist:        &AutoBlacklistConfig{Enabled: true, DurationSeconds: 3600},
+				},
+			},
+			OnMiss: ProtectionBranch{Behavior: ProtectionBehaviorPass},
+		},
+		{
+			Conditions: []ProtectionCondition{{Type: ProtectionConditionAll}},
+			OnMatch:    ProtectionBranch{Behavior: ProtectionBehaviorAuth},
+			OnMiss:     ProtectionBranch{Behavior: ProtectionBehaviorPass},
+		},
+	}
+	normalized, err := normalizeAndValidateProtectionRules(rules)
+	if err != nil {
+		t.Fatalf("normalizeAndValidateProtectionRules() error = %v", err)
+	}
+	if config := normalized[0].OnMatch.Auth; config == nil ||
+		config.FailureWindowSeconds != 120 ||
+		config.MaxFailures != 3 ||
+		config.AutoBlacklist == nil ||
+		config.AutoBlacklist.DurationSeconds != 3600 {
+		t.Fatalf("显式认证配置 = %#v", config)
+	}
+	if config := normalized[1].OnMatch.Auth; config != nil {
+		t.Fatalf("未开启认证限流时不应生成认证配置 = %#v", config)
+	}
+}
+
 func TestProtectionRulesRejectInvalid(t *testing.T) {
 	validBranch := ProtectionBranch{Behavior: ProtectionBehaviorPass}
 	tests := []struct {
@@ -152,6 +188,42 @@ func TestProtectionRulesRejectInvalid(t *testing.T) {
 				OnMiss: validBranch,
 			},
 			want: "auto_blacklist duration_seconds",
+		},
+		{
+			name: "auth config on pass branch",
+			rule: ProtectionRule{
+				Conditions: []ProtectionCondition{{Type: ProtectionConditionAll}},
+				OnMatch: ProtectionBranch{
+					Behavior: ProtectionBehaviorPass,
+					Auth:     &ProtectionAuthConfig{FailureWindowSeconds: 60, MaxFailures: 1},
+				},
+				OnMiss: validBranch,
+			},
+			want: "只有 auth 行为",
+		},
+		{
+			name: "invalid auth window",
+			rule: ProtectionRule{
+				Conditions: []ProtectionCondition{{Type: ProtectionConditionAll}},
+				OnMatch: ProtectionBranch{
+					Behavior: ProtectionBehaviorAuth,
+					Auth:     &ProtectionAuthConfig{FailureWindowSeconds: 0, MaxFailures: 1},
+				},
+				OnMiss: validBranch,
+			},
+			want: "failure_window_seconds",
+		},
+		{
+			name: "invalid auth max failures",
+			rule: ProtectionRule{
+				Conditions: []ProtectionCondition{{Type: ProtectionConditionAll}},
+				OnMatch: ProtectionBranch{
+					Behavior: ProtectionBehaviorAuth,
+					Auth:     &ProtectionAuthConfig{FailureWindowSeconds: 60, MaxFailures: 0},
+				},
+				OnMiss: validBranch,
+			},
+			want: "max_failures",
 		},
 	}
 
@@ -358,6 +430,45 @@ func TestProtectionEvaluateAuthBehaviorDependsOnReverseProxyContext(t *testing.T
 		ID:         1,
 		Name:       "访问认证",
 		Conditions: []ProtectionCondition{{Type: ProtectionConditionAll}},
+		OnMatch: ProtectionBranch{
+			Behavior: ProtectionBehaviorAuth,
+			Auth: &ProtectionAuthConfig{
+				FailureWindowSeconds: 120,
+				MaxFailures:          3,
+				AutoBlacklist:        &AutoBlacklistConfig{Enabled: true, DurationSeconds: 3600},
+			},
+		},
+		OnMiss: ProtectionBranch{Behavior: ProtectionBehaviorPass},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	compiled, err := compileProtectionRules(rules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	if allowed, requireAuth, authRuleID, authRuleName, authConfig, reason := compiled.evaluateDetailed(
+		[]int{1}, net.ParseIP("127.0.0.1"), nil, nil, newAttemptLimiter(), now, true,
+	); !allowed || !requireAuth || authRuleID != 1 || authRuleName != "访问认证" ||
+		authConfig.FailureWindowSeconds != 120 ||
+		authConfig.MaxFailures != 3 ||
+		authConfig.AutoBlacklist == nil ||
+		authConfig.AutoBlacklist.DurationSeconds != 3600 || reason != "" {
+		t.Fatalf("反向代理认证结果 allowed=%v requireAuth=%v rule=%d/%q config=%#v reason=%q", allowed, requireAuth, authRuleID, authRuleName, authConfig, reason)
+	}
+	if allowed, requireAuth, reason := compiled.evaluate(
+		[]int{1}, net.ParseIP("127.0.0.1"), nil, nil, newAttemptLimiter(), now,
+	); allowed || requireAuth || !strings.Contains(reason, "仅支持反向代理") {
+		t.Fatalf("非反向代理认证结果 allowed=%v requireAuth=%v reason=%q", allowed, requireAuth, reason)
+	}
+}
+
+func TestProtectionAuthWithoutRateLimitIgnoresBlacklist(t *testing.T) {
+	rules, err := normalizeAndValidateProtectionRules([]ProtectionRule{{
+		ID:         1,
+		Name:       "普通认证",
+		Conditions: []ProtectionCondition{{Type: ProtectionConditionAll}},
 		OnMatch:    ProtectionBranch{Behavior: ProtectionBehaviorAuth},
 		OnMiss:     ProtectionBranch{Behavior: ProtectionBehaviorPass},
 	}})
@@ -369,15 +480,21 @@ func TestProtectionEvaluateAuthBehaviorDependsOnReverseProxyContext(t *testing.T
 		t.Fatal(err)
 	}
 	now := time.Now()
-	if allowed, requireAuth, authRuleID, authRuleName, reason := compiled.evaluateDetailed(
-		[]int{1}, net.ParseIP("127.0.0.1"), nil, nil, newAttemptLimiter(), now, true,
-	); !allowed || !requireAuth || authRuleID != 1 || authRuleName != "访问认证" || reason != "" {
-		t.Fatalf("反向代理认证结果 allowed=%v requireAuth=%v rule=%d/%q reason=%q", allowed, requireAuth, authRuleID, authRuleName, reason)
+	blacklist := newDynamicBlacklistStore()
+	if _, added := blacklist.add(1, "普通认证", "127.0.0.1", 3600, now); !added {
+		t.Fatal("创建测试黑名单失败")
 	}
-	if allowed, requireAuth, reason := compiled.evaluate(
-		[]int{1}, net.ParseIP("127.0.0.1"), nil, nil, newAttemptLimiter(), now,
-	); allowed || requireAuth || !strings.Contains(reason, "仅支持反向代理") {
-		t.Fatalf("非反向代理认证结果 allowed=%v requireAuth=%v reason=%q", allowed, requireAuth, reason)
+	allowed, requireAuth, authRuleID, _, authConfig, reason := compiled.evaluateDetailed(
+		[]int{1},
+		net.ParseIP("127.0.0.1"),
+		nil,
+		blacklist,
+		newAttemptLimiter(),
+		now,
+		true,
+	)
+	if !allowed || !requireAuth || authRuleID != 1 || authConfig.Enabled() || reason != "" {
+		t.Fatalf("未开启限流的认证结果 allowed=%v requireAuth=%v rule=%d config=%#v reason=%q", allowed, requireAuth, authRuleID, authConfig, reason)
 	}
 }
 
@@ -458,13 +575,13 @@ func TestAuthorizeReverseProxyRateLimitsAreIsolatedByScope(t *testing.T) {
 	}
 	defer manager.Close()
 	clientIP := net.ParseIP("203.0.113.10")
-	if allowed, _, _, _, reason := manager.AuthorizeReverseProxy([]int{1}, clientIP, "rule:1"); !allowed {
+	if allowed, _, _, _, _, reason := manager.AuthorizeReverseProxy([]int{1}, clientIP, "rule:1"); !allowed {
 		t.Fatalf("第一次请求应通过: %q", reason)
 	}
-	if allowed, _, _, _, _ := manager.AuthorizeReverseProxy([]int{1}, clientIP, "rule:1"); allowed {
+	if allowed, _, _, _, _, _ := manager.AuthorizeReverseProxy([]int{1}, clientIP, "rule:1"); allowed {
 		t.Fatal("同一子域名规则第二次请求应被限频")
 	}
-	if allowed, _, _, _, reason := manager.AuthorizeReverseProxy([]int{1}, clientIP, "rule:2"); !allowed {
+	if allowed, _, _, _, _, reason := manager.AuthorizeReverseProxy([]int{1}, clientIP, "rule:2"); !allowed {
 		t.Fatalf("不同子域名规则应独立限频: %q", reason)
 	}
 	if err := manager.ValidateProtectionRuleIDs([]int{99}); err == nil {

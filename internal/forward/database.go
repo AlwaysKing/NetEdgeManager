@@ -103,30 +103,11 @@ func ensureDatabaseSchema(sqlDB *sql.DB) error {
 			data TEXT NOT NULL,
 			updated_at INTEGER NOT NULL
 		)`,
-		`CREATE TABLE IF NOT EXISTS forward_records (
-			id INTEGER PRIMARY KEY AUTOINCREMENT,
-			started_at INTEGER NOT NULL,
-			kind TEXT NOT NULL DEFAULT 'forward',
-			protocol TEXT NOT NULL DEFAULT 'tcp',
-			rule_id INTEGER NOT NULL,
-			rule_name TEXT NOT NULL,
-			local_port INTEGER NOT NULL,
-			client TEXT NOT NULL,
-			target TEXT NOT NULL,
-			upload INTEGER NOT NULL DEFAULT 0,
-			download INTEGER NOT NULL DEFAULT 0,
-			duration_ms INTEGER NOT NULL DEFAULT 0,
-			result TEXT NOT NULL,
-			detail TEXT NOT NULL DEFAULT ''
-		)`,
 		`CREATE TABLE IF NOT EXISTS admin_sessions (
 			token_hash TEXT PRIMARY KEY,
 			client_ip TEXT NOT NULL,
 			expires_at INTEGER NOT NULL
 		)`,
-		`CREATE INDEX IF NOT EXISTS idx_forward_records_started_at ON forward_records(started_at DESC, id DESC)`,
-		`CREATE INDEX IF NOT EXISTS idx_forward_records_result ON forward_records(result)`,
-		`CREATE INDEX IF NOT EXISTS idx_forward_records_rule ON forward_records(rule_id, local_port)`,
 		`CREATE INDEX IF NOT EXISTS idx_admin_sessions_expires_at ON admin_sessions(expires_at)`,
 	}
 	for _, statement := range statements {
@@ -134,55 +115,10 @@ func ensureDatabaseSchema(sqlDB *sql.DB) error {
 			return fmt.Errorf("初始化配置数据库结构失败: %w", err)
 		}
 	}
-	if err := ensureForwardRecordColumns(sqlDB); err != nil {
-		return err
-	}
-	return nil
-}
-
-func ensureForwardRecordColumns(sqlDB *sql.DB) error {
-	rows, err := sqlDB.Query(`PRAGMA table_info(forward_records)`)
-	if err != nil {
-		return fmt.Errorf("检查转发记录表结构失败: %w", err)
-	}
-	hasKind := false
-	hasProtocol := false
-	for rows.Next() {
-		var cid int
-		var name string
-		var columnType string
-		var notNull int
-		var defaultValue sql.NullString
-		var primaryKey int
-		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
-			rows.Close()
-			return fmt.Errorf("读取转发记录表结构失败: %w", err)
-		}
-		if name == "kind" {
-			hasKind = true
-		}
-		if name == "protocol" {
-			hasProtocol = true
-		}
-	}
-	if err := rows.Close(); err != nil {
-		return fmt.Errorf("关闭转发记录表结构查询失败: %w", err)
-	}
-	if !hasKind {
-		if _, err := sqlDB.Exec(`ALTER TABLE forward_records ADD COLUMN kind TEXT NOT NULL DEFAULT 'forward'`); err != nil {
-			return fmt.Errorf("补充转发记录类型字段失败: %w", err)
-		}
-	}
-	if !hasProtocol {
-		if _, err := sqlDB.Exec(`ALTER TABLE forward_records ADD COLUMN protocol TEXT NOT NULL DEFAULT 'tcp'`); err != nil {
-			return fmt.Errorf("补充转发记录协议字段失败: %w", err)
-		}
-	}
-	if _, err := sqlDB.Exec(`CREATE INDEX IF NOT EXISTS idx_forward_records_kind ON forward_records(kind)`); err != nil {
-		return fmt.Errorf("初始化转发记录类型索引失败: %w", err)
-	}
-	if _, err := sqlDB.Exec(`CREATE INDEX IF NOT EXISTS idx_forward_records_protocol ON forward_records(protocol)`); err != nil {
-		return fmt.Errorf("初始化转发记录协议索引失败: %w", err)
+	// 旧版本把转发记录和配置保存在同一个数据库中。记录现已拆分到 records.db，
+	// 按升级约定不迁移旧记录，直接移除旧表及其索引。
+	if _, err := sqlDB.Exec(`DROP TABLE IF EXISTS forward_records`); err != nil {
+		return fmt.Errorf("清理配置数据库中的旧转发记录失败: %w", err)
 	}
 	return nil
 }
@@ -201,17 +137,25 @@ func ResolveConfigPaths(inputPath string) (databasePath string, legacyJSONPath s
 
 // InitializeConfig 初始化当前数据库中的配置，并在尚无配置时迁移旧版 config.json。
 func (database *Database) InitializeConfig(legacyPath string) (ConfigInitialization, error) {
-	config, exists, err := database.loadConfig()
+	config, exists, passwordDefaulted, err := database.loadConfig()
 	if err != nil {
 		return ConfigInitialization{}, err
 	}
 	if exists {
+		if passwordDefaulted {
+			if err := database.SaveConfig(config); err != nil {
+				return ConfigInitialization{}, fmt.Errorf("保存默认管理密码失败: %w", err)
+			}
+		}
 		return ConfigInitialization{Config: config, DatabasePath: database.path, LegacyPath: legacyPath}, nil
 	}
 
 	if _, statErr := os.Stat(legacyPath); statErr == nil {
 		legacyConfig, loadErr := loadConfigJSON(legacyPath)
 		if loadErr != nil {
+			return ConfigInitialization{}, loadErr
+		}
+		if loadErr := legacyConfig.normalizeAndValidate(); loadErr != nil {
 			return ConfigInitialization{}, loadErr
 		}
 		if saveErr := database.SaveConfig(legacyConfig); saveErr != nil {
@@ -227,6 +171,9 @@ func (database *Database) InitializeConfig(legacyPath string) (ConfigInitializat
 	}
 
 	config = defaultConfig()
+	if normalizeErr := config.normalizeAndValidate(); normalizeErr != nil {
+		return ConfigInitialization{}, normalizeErr
+	}
 	if err := database.SaveConfig(config); err != nil {
 		return ConfigInitialization{}, err
 	}
@@ -245,25 +192,32 @@ func defaultConfig() Config {
 	return Config{AdminPort: defaultAdminPort, Rules: []Rule{}, ProtectionRules: []ProtectionRule{}}
 }
 
-func (database *Database) loadConfig() (Config, bool, error) {
+func (database *Database) loadConfig() (Config, bool, bool, error) {
 	var content string
 	err := database.sqlDB.QueryRow(`SELECT data FROM app_config WHERE id = 1`).Scan(&content)
 	if errors.Is(err, sql.ErrNoRows) {
-		return Config{}, false, nil
+		return Config{}, false, false, nil
 	}
 	if err != nil {
-		return Config{}, false, fmt.Errorf("读取配置数据库失败: %w", err)
+		return Config{}, false, false, fmt.Errorf("读取配置数据库失败: %w", err)
 	}
+	var metadata struct {
+		AdminPasswordHash string `json:"admin_password_hash"`
+	}
+	if err := json.Unmarshal([]byte(content), &metadata); err != nil {
+		return Config{}, false, false, fmt.Errorf("解析数据库配置失败: %w", err)
+	}
+	passwordDefaulted := strings.TrimSpace(metadata.AdminPasswordHash) == ""
 	config, err := decodeConfigContent([]byte(content))
 	if err != nil {
-		return Config{}, false, fmt.Errorf("解析数据库配置失败: %w", err)
+		return Config{}, false, false, fmt.Errorf("解析数据库配置失败: %w", err)
 	}
-	return config, true, nil
+	return config, true, passwordDefaulted, nil
 }
 
 // LoadConfig 从共享数据库读取配置。
 func (database *Database) LoadConfig() (Config, error) {
-	config, exists, err := database.loadConfig()
+	config, exists, _, err := database.loadConfig()
 	if err != nil {
 		return Config{}, err
 	}

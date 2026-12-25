@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestLoadConfig(t *testing.T) {
@@ -38,7 +39,7 @@ func TestLoadConfig(t *testing.T) {
 	}
 }
 
-func TestLoadConfigAllowsBuiltinBlacklistReferences(t *testing.T) {
+func TestLoadConfigIgnoresLegacyAdminProtectionReferences(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	content := `{
 		"admin_port": 9090,
@@ -58,12 +59,74 @@ func TestLoadConfigAllowsBuiltinBlacklistReferences(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadConfig() error = %v", err)
 	}
-	if len(config.AdminProtectionRuleIDs) != 1 || config.AdminProtectionRuleIDs[0] != BuiltinBlacklistRuleID {
-		t.Fatalf("admin_protection_rule_ids = %#v", config.AdminProtectionRuleIDs)
+	if len(config.AdminProtectionRuleIDs) != 0 {
+		t.Fatalf("旧管理防护规则应被忽略: %#v", config.AdminProtectionRuleIDs)
 	}
 	if len(config.Rules) != 1 || len(config.Rules[0].ProtectionRuleIDs) != 1 ||
 		config.Rules[0].ProtectionRuleIDs[0] != BuiltinBlacklistRuleID {
 		t.Fatalf("rules = %#v", config.Rules)
+	}
+}
+
+func TestAdminLoginProtectionConfigNormalization(t *testing.T) {
+	config := Config{AdminPort: 9090}
+	if err := config.normalizeAndValidate(); err != nil {
+		t.Fatalf("normalizeAndValidate() error = %v", err)
+	}
+	if config.AdminLoginProtection.Enabled ||
+		config.AdminLoginProtection.WindowSeconds != DefaultAdminLoginWindowSeconds ||
+		config.AdminLoginProtection.MaxFailures != DefaultAdminLoginMaxFailures ||
+		config.AdminLoginProtection.AutoBan.Enabled ||
+		config.AdminLoginProtection.AutoBan.DurationSeconds != DefaultAdminLoginAutoBanSeconds {
+		t.Fatalf("默认管理面板登录保护 = %#v", config.AdminLoginProtection)
+	}
+
+	config.AdminLoginProtection = AdminLoginProtectionConfig{
+		Enabled:       false,
+		WindowSeconds: 60,
+		MaxFailures:   3,
+		AutoBan: AdminLoginAutoBanConfig{
+			Enabled:         true,
+			DurationSeconds: 0,
+		},
+	}
+	if err := config.normalizeAndValidate(); err != nil {
+		t.Fatalf("normalizeAndValidate() error = %v", err)
+	}
+	if config.AdminLoginProtection.AutoBan.Enabled {
+		t.Fatal("未开启登录失败限制时自动封禁应禁用")
+	}
+
+	config.AdminLoginProtection = AdminLoginProtectionConfig{
+		Enabled:       true,
+		WindowSeconds: 120,
+		MaxFailures:   3,
+		AutoBan: AdminLoginAutoBanConfig{
+			Enabled:         true,
+			DurationSeconds: 0,
+		},
+	}
+	if err := config.normalizeAndValidate(); err != nil {
+		t.Fatalf("normalizeAndValidate() error = %v", err)
+	}
+	if !config.AdminLoginProtection.AutoBan.Enabled ||
+		config.AdminLoginProtection.AutoBan.DurationSeconds != 0 {
+		t.Fatalf("永久自动封禁配置 = %#v", config.AdminLoginProtection.AutoBan)
+	}
+
+	config.AdminLoginProtection.WindowSeconds = MaxAdminLoginWindowSeconds + 1
+	if err := config.normalizeAndValidate(); err == nil || !strings.Contains(err.Error(), "window_seconds") {
+		t.Fatalf("无效登录保护窗口 error = %v", err)
+	}
+	config.AdminLoginProtection.WindowSeconds = 120
+	config.AdminLoginProtection.MaxFailures = MaxAdminLoginFailures + 1
+	if err := config.normalizeAndValidate(); err == nil || !strings.Contains(err.Error(), "max_failures") {
+		t.Fatalf("无效登录失败次数 error = %v", err)
+	}
+	config.AdminLoginProtection.MaxFailures = 3
+	config.AdminLoginProtection.AutoBan.DurationSeconds = MaxAdminLoginAutoBanDurationSeconds + 1
+	if err := config.normalizeAndValidate(); err == nil || !strings.Contains(err.Error(), "auto_ban duration_seconds") {
+		t.Fatalf("无效登录封禁时长 error = %v", err)
 	}
 }
 
@@ -355,21 +418,6 @@ func TestLoadConfigRejectsInvalidContent(t *testing.T) {
 			want:    "admin_password_hash 无效",
 		},
 		{
-			name:    "invalid admin protection id",
-			content: `{"admin_port":9090,"admin_protection_rule_ids":[-1],"rules":[],"protection_rules":[]}`,
-			want:    "admin_protection_rule_ids 包含无效 ID -1",
-		},
-		{
-			name:    "missing admin protection rule",
-			content: `{"admin_port":9090,"admin_protection_rule_ids":[9],"rules":[],"protection_rules":[]}`,
-			want:    "admin_protection_rule_ids 引用了不存在的防护规则 9",
-		},
-		{
-			name:    "duplicate admin protection rule",
-			content: `{"admin_port":9090,"admin_protection_rule_ids":[1,1],"rules":[],"protection_rules":[{"id":1,"conditions":[{"type":"all"}],"on_match":{"behavior":"pass"},"on_miss":{"behavior":"pass"}}]}`,
-			want:    "admin_protection_rule_ids 不能重复引用防护规则 1",
-		},
-		{
 			name:    "empty mappings",
 			content: `{"admin_port":9090,"rules":[{"name":"empty","mappings":[]}],"protection_rules":[]}`,
 			want:    "mappings 至少需要一个端口映射",
@@ -445,6 +493,15 @@ func TestSaveConfigRoundTrip(t *testing.T) {
 		AdminPort:              9090,
 		AdminProtectionRuleIDs: []int{1},
 		AdminPasswordHash:      passwordHash,
+		AdminLoginProtection: AdminLoginProtectionConfig{
+			Enabled:       true,
+			WindowSeconds: 120,
+			MaxFailures:   3,
+			AutoBan: AdminLoginAutoBanConfig{
+				Enabled:         true,
+				DurationSeconds: 3600,
+			},
+		},
 		Rules: []Rule{{
 			LocalPort:         8080,
 			Target:            "127.0.0.1:9000",
@@ -477,8 +534,11 @@ func TestSaveConfigRoundTrip(t *testing.T) {
 	if len(loaded.Rules[0].ProtectionRuleIDs) != 1 || loaded.Rules[0].ProtectionRuleIDs[0] != 1 {
 		t.Fatalf("loaded.Rules[0].ProtectionRuleIDs = %#v", loaded.Rules[0].ProtectionRuleIDs)
 	}
-	if len(loaded.AdminProtectionRuleIDs) != 1 || loaded.AdminProtectionRuleIDs[0] != 1 || loaded.AdminPasswordHash != passwordHash {
-		t.Fatalf("loaded admin settings = protection=%v password=%q", loaded.AdminProtectionRuleIDs, loaded.AdminPasswordHash)
+	if len(loaded.AdminProtectionRuleIDs) != 0 || loaded.AdminPasswordHash != passwordHash {
+		t.Fatalf("loaded admin settings = legacy-protection=%v password=%q", loaded.AdminProtectionRuleIDs, loaded.AdminPasswordHash)
+	}
+	if loaded.AdminLoginProtection != config.AdminLoginProtection {
+		t.Fatalf("loaded admin login protection = %#v, want %#v", loaded.AdminLoginProtection, config.AdminLoginProtection)
 	}
 
 	tempFiles, err := filepath.Glob(filepath.Join(directory, ".config.json.tmp-*"))
@@ -591,6 +651,9 @@ func TestInitializeConfigCreatesAndPersistsDatabase(t *testing.T) {
 	if initialization.Config.AdminPort != defaultAdminPort {
 		t.Fatalf("默认管理端口 = %d, want %d", initialization.Config.AdminPort, defaultAdminPort)
 	}
+	if !VerifyAdminPassword("abcd.1234", initialization.Config.AdminPasswordHash) {
+		t.Fatalf("默认管理密码哈希无效: %q", initialization.Config.AdminPasswordHash)
+	}
 
 	initialization.Config.Rules = []Rule{{Name: "database-rule", LocalPort: 8080, Target: "127.0.0.1:9000"}}
 	if err := database.SaveConfig(initialization.Config); err != nil {
@@ -652,6 +715,41 @@ func TestInitializeConfigMigratesLegacyJSON(t *testing.T) {
 	}
 	if loaded.AdminPort != 9091 || len(loaded.Rules) != 1 || loaded.Rules[0].Name != "legacy-rule" {
 		t.Fatalf("迁移后的配置 = %#v", loaded)
+	}
+	if !VerifyAdminPassword("abcd.1234", loaded.AdminPasswordHash) {
+		t.Fatalf("迁移后未强制设置默认管理密码: %q", loaded.AdminPasswordHash)
+	}
+}
+
+func TestInitializeConfigForcesDefaultPasswordIntoExistingDatabase(t *testing.T) {
+	directory := t.TempDir()
+	databasePath := filepath.Join(directory, "config.db")
+	legacyPath := filepath.Join(directory, "config.json")
+	database, err := OpenDatabase(databasePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	if _, err := database.SQLDB().Exec(
+		`INSERT INTO app_config (id, data, updated_at) VALUES (1, ?, ?)`,
+		`{"admin_port":9090,"rules":[],"protection_rules":[]}`,
+		time.Now().UnixMilli(),
+	); err != nil {
+		t.Fatal(err)
+	}
+	initialization, err := database.InitializeConfig(legacyPath)
+	if err != nil {
+		t.Fatalf("InitializeConfig() error = %v", err)
+	}
+	if !VerifyAdminPassword("abcd.1234", initialization.Config.AdminPasswordHash) {
+		t.Fatalf("启动时未补默认密码: %q", initialization.Config.AdminPasswordHash)
+	}
+	loaded, err := database.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !VerifyAdminPassword("abcd.1234", loaded.AdminPasswordHash) {
+		t.Fatalf("默认密码未持久化到配置数据库: %q", loaded.AdminPasswordHash)
 	}
 }
 

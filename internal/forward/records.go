@@ -94,6 +94,8 @@ type ForwardRecordQuery struct {
 	Result   string
 	Rule     string
 	Kind     string
+	StartAt  time.Time
+	EndAt    time.Time
 }
 
 // ForwardRecordPage 描述一页转发记录及相关统计。
@@ -157,7 +159,7 @@ type recordStore struct {
 	limit    int
 	nextID   uint64
 	records  []ForwardRecord
-	database *Database
+	database *RecordDatabase
 }
 
 func newRecordStore(limit int) *recordStore {
@@ -167,7 +169,7 @@ func newRecordStore(limit int) *recordStore {
 	return &recordStore{limit: limit, records: make([]ForwardRecord, 0, limit)}
 }
 
-func newDatabaseRecordStore(database *Database) *recordStore {
+func newDatabaseRecordStore(database *RecordDatabase) *recordStore {
 	return &recordStore{database: database}
 }
 
@@ -622,6 +624,14 @@ func buildRecordWhere(query ForwardRecordQuery) (string, []any) {
 			}
 		}
 	}
+	if !query.StartAt.IsZero() {
+		conditions = append(conditions, `started_at >= ?`)
+		args = append(args, query.StartAt.UnixMilli())
+	}
+	if !query.EndAt.IsZero() {
+		conditions = append(conditions, `started_at <= ?`)
+		args = append(args, query.EndAt.UnixMilli())
+	}
 	if len(conditions) == 0 {
 		return "", args
 	}
@@ -659,6 +669,13 @@ func matchesRecordQuery(record ForwardRecord, query ForwardRecordQuery) bool {
 		} else {
 			return false
 		}
+	}
+	startedAtMillis := record.StartedAt.UnixMilli()
+	if !query.StartAt.IsZero() && startedAtMillis < query.StartAt.UnixMilli() {
+		return false
+	}
+	if !query.EndAt.IsZero() && startedAtMillis > query.EndAt.UnixMilli() {
+		return false
 	}
 	keyword := strings.ToLower(strings.TrimSpace(query.Keyword))
 	if keyword == "" {

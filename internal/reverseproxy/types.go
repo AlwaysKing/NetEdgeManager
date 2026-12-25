@@ -65,14 +65,14 @@ type CertificateProvider interface {
 type ProtectionProvider interface {
 	ValidateProtectionRuleIDs(ids []int) error
 	ValidateReverseProxyProtectionRuleIDs(ids []int) error
-	AuthorizeReverseProxy(ids []int, clientIP net.IP, scope string) (bool, bool, int, string, string)
+	AuthorizeReverseProxy(ids []int, clientIP net.IP, scope string) (bool, bool, int, string, forward.ProtectionAuthConfig, string)
 }
 
 // AccessAuthProvider 提供反向代理访问 Token 校验和临时认证页面。
 type AccessAuthProvider interface {
 	ValidRequest(request *http.Request) bool
 	StripRequestCredentials(request *http.Request)
-	CreateChallenge(port int, protocol string, host string, originalURL string, authRuleID int, authRuleName string) (string, error)
+	CreateChallenge(port int, protocol string, host string, originalURL string, authRuleID int, authRuleName string, authConfig forward.ProtectionAuthConfig) (string, error)
 	ServeChallenge(writer http.ResponseWriter, request *http.Request, port int, protocol string) (int, string, string, bool)
 }
 
@@ -160,6 +160,7 @@ type ProxyRule struct {
 	RewriteHost        bool      `json:"rewrite_host,omitempty"`
 	XForwarded         *bool     `json:"x_forwarded,omitempty"`
 	InsecureSkipVerify bool      `json:"insecure_skip_verify,omitempty"`
+	UpstreamHTTP2      bool      `json:"upstream_http2,omitempty"`
 	DNSSync            bool      `json:"dns_sync,omitempty"`
 	ProtectionRuleIDs  []int     `json:"protection_rule_ids,omitempty"`
 	CreatedAt          time.Time `json:"created_at"`
@@ -175,6 +176,7 @@ type RuleInput struct {
 	RewriteHost        bool     `json:"rewrite_host,omitempty"`
 	XForwarded         *bool    `json:"x_forwarded,omitempty"`
 	InsecureSkipVerify bool     `json:"insecure_skip_verify,omitempty"`
+	UpstreamHTTP2      bool     `json:"upstream_http2,omitempty"`
 	DNSSync            bool     `json:"dns_sync,omitempty"`
 	ProtectionRuleIDs  []int    `json:"protection_rule_ids,omitempty"`
 }
@@ -188,6 +190,7 @@ type RulePatch struct {
 	RewriteHost        *bool     `json:"rewrite_host"`
 	XForwarded         *bool     `json:"x_forwarded"`
 	InsecureSkipVerify *bool     `json:"insecure_skip_verify"`
+	UpstreamHTTP2      *bool     `json:"upstream_http2"`
 	DNSSync            *bool     `json:"dns_sync"`
 	ProtectionRuleIDs  *[]int    `json:"protection_rule_ids"`
 }
@@ -201,6 +204,7 @@ func (patch RulePatch) Empty() bool {
 		patch.RewriteHost == nil &&
 		patch.XForwarded == nil &&
 		patch.InsecureSkipVerify == nil &&
+		patch.UpstreamHTTP2 == nil &&
 		patch.DNSSync == nil &&
 		patch.ProtectionRuleIDs == nil
 }

@@ -15,6 +15,8 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"netedgemanager/internal/forward"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -43,9 +45,33 @@ func openAuthTestManager(t *testing.T) *Manager {
 }
 
 func startTestChallenge(t *testing.T, manager *Manager) (string, string) {
+	return startChallengeWithAuthConfig(
+		t,
+		manager,
+		7,
+		"访问认证",
+		forward.ProtectionAuthConfig{},
+	)
+}
+
+func startChallengeWithAuthConfig(
+	t *testing.T,
+	manager *Manager,
+	authRuleID int,
+	authRuleName string,
+	authConfig forward.ProtectionAuthConfig,
+) (string, string) {
 	t.Helper()
 	originalURL := "https://www.a.com/private/path?q=1"
-	challengeURL, err := manager.CreateChallenge(8443, "https", "www.a.com:8443", originalURL, 7, "访问认证")
+	challengeURL, err := manager.CreateChallenge(
+		8443,
+		"https",
+		"www.a.com:8443",
+		originalURL,
+		authRuleID,
+		authRuleName,
+		authConfig,
+	)
 	if err != nil {
 		t.Fatalf("CreateChallenge() error = %v", err)
 	}
@@ -219,6 +245,375 @@ func TestPasswordUserAuthenticationAndTokenRevocation(t *testing.T) {
 	}
 }
 
+func TestPasswordFailuresAutoBlacklist(t *testing.T) {
+	manager := openAuthTestManager(t)
+	blacklist := forward.NewManager(nil)
+	t.Cleanup(func() {
+		if err := blacklist.Close(); err != nil {
+			t.Errorf("blacklist.Close() error = %v", err)
+		}
+	})
+	manager.SetProtectionBlacklistProvider(blacklist)
+
+	user, err := manager.CreateUser(UserInput{Username: "alice"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	password := "correct-password"
+	passwordEnabled := true
+	if _, err := manager.UpdateUser(user.ID, UserPatch{
+		PasswordEnabled: &passwordEnabled,
+		Password:        &password,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	challengeURL, challengeID := startChallengeWithAuthConfig(
+		t,
+		manager,
+		9,
+		"认证防护",
+		forward.ProtectionAuthConfig{
+			FailureWindowSeconds: 300,
+			MaxFailures:          2,
+			AutoBlacklist:        &forward.AutoBlacklistConfig{Enabled: true, DurationSeconds: 3600},
+		},
+	)
+
+	for attempt := 0; attempt < 2; attempt++ {
+		recorder := postChallenge(t, manager, challengeURL, map[string]any{
+			"action":   "password",
+			"username": "alice",
+			"password": "wrong-password",
+		})
+		if recorder.Code != http.StatusUnauthorized {
+			t.Fatalf("第 %d 次失败状态 = %d", attempt+1, recorder.Code)
+		}
+	}
+	entries := blacklist.Blacklist()
+	if len(entries) != 1 ||
+		entries[0].IP != "192.0.2.1" ||
+		entries[0].RuleID != 9 ||
+		entries[0].RuleName != "认证防护" ||
+		entries[0].DurationSeconds != 3600 {
+		t.Fatalf("认证失败自动黑名单 = %#v", entries)
+	}
+	if recorder := postChallenge(t, manager, challengeURL, map[string]any{
+		"action":   "password",
+		"username": "alice",
+		"password": password,
+	}); recorder.Code != http.StatusUnauthorized ||
+		!strings.Contains(recorder.Body.String(), `"error":"认证失败"`) {
+		t.Fatalf("黑名单生效状态 = %d body=%q", recorder.Code, recorder.Body.String())
+	}
+	directRecorder := httptest.NewRecorder()
+	manager.handlePassword(
+		directRecorder,
+		httptest.NewRequest(http.MethodPost, challengeURL, nil),
+		challengeID,
+		8443,
+		"https",
+		"www.a.com:8443",
+		"alice",
+		password,
+		"192.0.2.1",
+	)
+	if directRecorder.Code != http.StatusUnauthorized ||
+		strings.TrimSpace(directRecorder.Body.String()) != `{"error":"认证失败"}` {
+		t.Fatalf("黑名单后直接进入认证处理器的响应 = %d %q", directRecorder.Code, directRecorder.Body.String())
+	}
+	if !blacklist.RemoveBlacklistEntry(9, "192.0.2.1") {
+		t.Fatal("未能手动解除认证失败黑名单")
+	}
+	if recorder := postChallenge(t, manager, challengeURL, map[string]any{
+		"action":   "password",
+		"username": "alice",
+		"password": password,
+	}); recorder.Code != http.StatusOK {
+		t.Fatalf("解除黑名单后认证状态 = %d body=%q", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestAuthWithoutRateLimitAllowsUnlimitedFailuresAndIgnoresBlacklist(t *testing.T) {
+	manager := openAuthTestManager(t)
+	blacklist := forward.NewManager(nil)
+	t.Cleanup(func() {
+		if err := blacklist.Close(); err != nil {
+			t.Errorf("blacklist.Close() error = %v", err)
+		}
+	})
+	manager.SetProtectionBlacklistProvider(blacklist)
+
+	user, err := manager.CreateUser(UserInput{Username: "alice"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	passwordEnabled := true
+	password := "correct-password"
+	if _, err := manager.UpdateUser(user.ID, UserPatch{
+		PasswordEnabled: &passwordEnabled,
+		Password:        &password,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !blacklist.AddAutomaticBlacklistEntry(9, "认证防护", "192.0.2.1", 3600, time.Now()) {
+		t.Fatal("创建测试黑名单失败")
+	}
+	challengeURL, _ := startChallengeWithAuthConfig(
+		t,
+		manager,
+		9,
+		"认证防护",
+		forward.ProtectionAuthConfig{},
+	)
+	for attempt := 0; attempt < 8; attempt++ {
+		recorder := postChallenge(t, manager, challengeURL, map[string]any{
+			"action":   "password",
+			"username": "alice",
+			"password": "wrong-password",
+		})
+		if recorder.Code != http.StatusUnauthorized {
+			t.Fatalf("未开启限流第 %d 次失败状态 = %d", attempt+1, recorder.Code)
+		}
+	}
+	if recorder := postChallenge(t, manager, challengeURL, map[string]any{
+		"action":   "password",
+		"username": "alice",
+		"password": password,
+	}); recorder.Code != http.StatusOK {
+		t.Fatalf("未开启限流后正确认证状态 = %d body=%q", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestAuthRateLimitReturnsGenericFailureWithoutBlacklist(t *testing.T) {
+	manager := openAuthTestManager(t)
+	blacklist := forward.NewManager(nil)
+	t.Cleanup(func() {
+		if err := blacklist.Close(); err != nil {
+			t.Errorf("blacklist.Close() error = %v", err)
+		}
+	})
+	manager.SetProtectionBlacklistProvider(blacklist)
+	current := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	manager.now = func() time.Time { return current }
+
+	user, err := manager.CreateUser(UserInput{Username: "alice"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	passwordEnabled := true
+	password := "correct-password"
+	if _, err := manager.UpdateUser(user.ID, UserPatch{
+		PasswordEnabled: &passwordEnabled,
+		Password:        &password,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	challengeURL, challengeID := startChallengeWithAuthConfig(
+		t,
+		manager,
+		10,
+		"认证限流",
+		forward.ProtectionAuthConfig{
+			FailureWindowSeconds: 60,
+			MaxFailures:          2,
+		},
+	)
+	for attempt := 0; attempt < 2; attempt++ {
+		recorder := postChallenge(t, manager, challengeURL, map[string]any{
+			"action":   "password",
+			"username": "alice",
+			"password": "wrong-password",
+		})
+		if recorder.Code != http.StatusUnauthorized {
+			t.Fatalf("第 %d 次认证失败状态 = %d", attempt+1, recorder.Code)
+		}
+	}
+	current = current.Add(2 * time.Second)
+	blocked := postChallenge(t, manager, challengeURL, map[string]any{
+		"action":   "password",
+		"username": "alice",
+		"password": password,
+	})
+	if blocked.Code != http.StatusUnauthorized ||
+		strings.TrimSpace(blocked.Body.String()) != `{"error":"认证失败"}` {
+		t.Fatalf("超限后的统一失败响应 = %d %q", blocked.Code, blocked.Body.String())
+	}
+	directRecorder := httptest.NewRecorder()
+	manager.handlePassword(
+		directRecorder,
+		httptest.NewRequest(http.MethodPost, challengeURL, nil),
+		challengeID,
+		8443,
+		"https",
+		"www.a.com:8443",
+		"alice",
+		password,
+		"192.0.2.1",
+	)
+	if directRecorder.Code != http.StatusUnauthorized ||
+		strings.TrimSpace(directRecorder.Body.String()) != `{"error":"认证失败"}` {
+		t.Fatalf("限流后直接进入认证处理器的响应 = %d %q", directRecorder.Code, directRecorder.Body.String())
+	}
+	if entries := blacklist.Blacklist(); len(entries) != 0 {
+		t.Fatalf("未开启自动拉黑时不应创建黑名单 = %#v", entries)
+	}
+	current = current.Add(61 * time.Second)
+	if recorder := postChallenge(t, manager, challengeURL, map[string]any{
+		"action":   "password",
+		"username": "alice",
+		"password": password,
+	}); recorder.Code != http.StatusOK {
+		t.Fatalf("认证限流窗口结束后状态 = %d body=%q", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestPasswordHandlerRechecksAuthLimitUnderLock(t *testing.T) {
+	manager := openAuthTestManager(t)
+	current := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	manager.now = func() time.Time { return current }
+	user, err := manager.CreateUser(UserInput{Username: "alice"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	passwordEnabled := true
+	password := "correct-password"
+	if _, err := manager.UpdateUser(user.ID, UserPatch{
+		PasswordEnabled: &passwordEnabled,
+		Password:        &password,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	config := forward.ProtectionAuthConfig{FailureWindowSeconds: 60, MaxFailures: 1}
+	_, challengeID := startChallengeWithAuthConfig(t, manager, 10, "认证限流", config)
+	manager.mu.Lock()
+	manager.recordFailureLocked(10, "认证限流", "192.0.2.1", config, current)
+	manager.mu.Unlock()
+
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodPost, "https://www.a.com:8443/.netedgemanager-auth/"+challengeID, nil)
+	manager.handlePassword(
+		recorder,
+		request,
+		challengeID,
+		8443,
+		"https",
+		"www.a.com:8443",
+		"alice",
+		password,
+		"192.0.2.1",
+	)
+	if recorder.Code != http.StatusUnauthorized ||
+		strings.TrimSpace(recorder.Body.String()) != `{"error":"认证失败"}` {
+		t.Fatalf("处理器内重新检查限流结果 = %d %q", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestBarkHandlerRechecksAuthLimitUnderLock(t *testing.T) {
+	manager := openAuthTestManager(t)
+	current := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	manager.now = func() time.Time { return current }
+	user, err := manager.CreateUser(UserInput{Username: "bob"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	barkEnabled := true
+	barkURL := "https://api.day.app/device-key"
+	if _, err := manager.UpdateUser(user.ID, UserPatch{
+		BarkEnabled: &barkEnabled,
+		BarkURL:     &barkURL,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	config := forward.ProtectionAuthConfig{FailureWindowSeconds: 60, MaxFailures: 1}
+	_, challengeID := startChallengeWithAuthConfig(t, manager, 11, "Bark 认证限流", config)
+	manager.mu.Lock()
+	signingKey := append([]byte(nil), manager.config.signingKey...)
+	manager.otps[user.ID] = &otpState{
+		codeMAC:   manager.otpMACLocked(signingKey, user.ID, "1234"),
+		expiresAt: current.Add(time.Minute),
+	}
+	manager.recordFailureLocked(11, "Bark 认证限流", "192.0.2.1", config, current)
+	manager.mu.Unlock()
+
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodPost, "https://www.a.com:8443/.netedgemanager-auth/"+challengeID, nil)
+	manager.handleVerifyBarkCode(
+		recorder,
+		request,
+		challengeID,
+		8443,
+		"https",
+		"www.a.com:8443",
+		"bob",
+		"1234",
+		"192.0.2.1",
+	)
+	if recorder.Code != http.StatusUnauthorized ||
+		strings.TrimSpace(recorder.Body.String()) != `{"error":"认证失败"}` {
+		t.Fatalf("验证码处理器内重新检查限流结果 = %d %q", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestVerifyCodePreservesPendingBarkReservation(t *testing.T) {
+	manager := openAuthTestManager(t)
+	current := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	manager.now = func() time.Time { return current }
+	user, err := manager.CreateUser(UserInput{Username: "bob"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	barkEnabled := true
+	barkURL := "https://api.day.app/device-key"
+	if _, err := manager.UpdateUser(user.ID, UserPatch{
+		BarkEnabled: &barkEnabled,
+		BarkURL:     &barkURL,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	challengeURL, _ := startTestChallenge(t, manager)
+	reservation := &otpState{nextSendAt: current.Add(BarkCodeCooldown)}
+	manager.mu.Lock()
+	manager.otps[user.ID] = reservation
+	manager.mu.Unlock()
+
+	if recorder := postChallenge(t, manager, challengeURL, map[string]any{
+		"action":   "verify_code",
+		"username": "bob",
+		"code":     "1234",
+	}); recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("发送中验证码验证状态 = %d", recorder.Code)
+	}
+	manager.mu.Lock()
+	preserved := manager.otps[user.ID] == reservation
+	manager.mu.Unlock()
+	if !preserved {
+		t.Fatal("并发验证不应删除正在发送的 Bark 验证码占位状态")
+	}
+}
+
+func TestAuthFailureCountersAreIsolatedByRuleAndWindow(t *testing.T) {
+	manager := openAuthTestManager(t)
+	config := forward.ProtectionAuthConfig{FailureWindowSeconds: 60, MaxFailures: 1}
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	manager.mu.Lock()
+	manager.recordFailureLocked(21, "认证规则", "192.0.2.1", config, now)
+	rule21Blocked := manager.failureBlockedLocked(21, "192.0.2.1", config, now)
+	rule22Blocked := manager.failureBlockedLocked(22, "192.0.2.1", config, now)
+	manager.mu.Unlock()
+	if !rule21Blocked || rule22Blocked {
+		t.Fatalf("规则隔离结果 = rule21:%v rule22:%v", rule21Blocked, rule22Blocked)
+	}
+
+	manager.mu.Lock()
+	manager.pruneLocked(now.Add(61 * time.Second))
+	expired := manager.failureBlockedLocked(21, "192.0.2.1", config, now.Add(61*time.Second))
+	manager.mu.Unlock()
+	if expired {
+		t.Fatal("失败计数超过时间窗口后应失效")
+	}
+}
+
 func TestTestChallengeUsesVerificationFlowWithoutRedirect(t *testing.T) {
 	manager := openAuthTestManager(t)
 	user, err := manager.CreateUser(UserInput{Username: "alice"})
@@ -386,6 +781,80 @@ func TestBarkUserAuthenticationFlow(t *testing.T) {
 	}
 }
 
+func TestBarkFailuresAutoBlacklist(t *testing.T) {
+	manager := openAuthTestManager(t)
+	blacklist := forward.NewManager(nil)
+	t.Cleanup(func() {
+		if err := blacklist.Close(); err != nil {
+			t.Errorf("blacklist.Close() error = %v", err)
+		}
+	})
+	manager.SetProtectionBlacklistProvider(blacklist)
+
+	var sentCode string
+	manager.barkClient = &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		var payload struct {
+			Body string `json:"body"`
+		}
+		if err := json.NewDecoder(request.Body).Decode(&payload); err != nil {
+			t.Fatalf("解析 Bark 请求: %v", err)
+		}
+		sentCode = payload.Body
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Body:       io.NopCloser(strings.NewReader("ok")),
+			Header:     make(http.Header),
+			Request:    request,
+		}, nil
+	})}
+
+	user, err := manager.CreateUser(UserInput{Username: "bob"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	barkEnabled := true
+	barkURL := "https://api.day.app/device-key"
+	if _, err := manager.UpdateUser(user.ID, UserPatch{
+		BarkEnabled: &barkEnabled,
+		BarkURL:     &barkURL,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	challengeURL, _ := startChallengeWithAuthConfig(
+		t,
+		manager,
+		11,
+		"Bark 认证防护",
+		forward.ProtectionAuthConfig{
+			FailureWindowSeconds: 300,
+			MaxFailures:          1,
+			AutoBlacklist:        &forward.AutoBlacklistConfig{Enabled: true, DurationSeconds: 600},
+		},
+	)
+	if recorder := postChallenge(t, manager, challengeURL, map[string]any{
+		"action":   "send_code",
+		"username": "bob",
+	}); recorder.Code != http.StatusOK {
+		t.Fatalf("发送验证码状态 = %d body=%q", recorder.Code, recorder.Body.String())
+	}
+	wrongCode := fmt.Sprintf("%04d", (integerCode(t, sentCode)+1)%10000)
+	if recorder := postChallenge(t, manager, challengeURL, map[string]any{
+		"action":   "verify_code",
+		"username": "bob",
+		"code":     wrongCode,
+	}); recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("错误验证码状态 = %d body=%q", recorder.Code, recorder.Body.String())
+	}
+	entries := blacklist.Blacklist()
+	if len(entries) != 1 ||
+		entries[0].IP != "192.0.2.1" ||
+		entries[0].RuleID != 11 ||
+		entries[0].RuleName != "Bark 认证防护" ||
+		entries[0].DurationSeconds != 600 {
+		t.Fatalf("Bark 认证失败黑名单 = %#v", entries)
+	}
+}
+
 func TestUserCanEnableBothAuthenticationMethods(t *testing.T) {
 	manager := openAuthTestManager(t)
 	user, err := manager.CreateUser(UserInput{Username: "multi"})
@@ -476,7 +945,7 @@ func TestBarkConnectionTestSendsTestNotification(t *testing.T) {
 	}
 }
 
-func TestBarkCodeCooldownExpiryAndAttemptLimit(t *testing.T) {
+func TestBarkCodeCooldownExpiryAndUnlimitedFailuresWhenAuthLimitDisabled(t *testing.T) {
 	manager := openAuthTestManager(t)
 	current := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	manager.now = func() time.Time { return current }
@@ -537,7 +1006,7 @@ func TestBarkCodeCooldownExpiryAndAttemptLimit(t *testing.T) {
 		t.Fatalf("过期验证码状态=%d", recorder.Code)
 	}
 
-	current = current.Add(authFailureWindow + time.Second)
+	current = current.Add(ChallengeTTL + time.Second)
 	freshChallengeURL, _ := startTestChallenge(t, manager)
 	if recorder := postChallenge(t, manager, freshChallengeURL, map[string]any{
 		"action":   "send_code",
@@ -546,7 +1015,7 @@ func TestBarkCodeCooldownExpiryAndAttemptLimit(t *testing.T) {
 		t.Fatalf("重新发送状态=%d body=%q", recorder.Code, recorder.Body.String())
 	}
 	wrongCode := fmt.Sprintf("%04d", (integerCode(t, sentCodes[2])+1)%10000)
-	for attempt := 0; attempt < MaxBarkCodeAttempts; attempt++ {
+	for attempt := 0; attempt < 8; attempt++ {
 		recorder := postChallenge(t, manager, freshChallengeURL, map[string]any{
 			"action":   "verify_code",
 			"username": "bob",
@@ -559,8 +1028,15 @@ func TestBarkCodeCooldownExpiryAndAttemptLimit(t *testing.T) {
 	manager.mu.Lock()
 	_, otpExists := manager.otps[user.ID]
 	manager.mu.Unlock()
-	if otpExists {
-		t.Fatal("达到尝试次数后验证码应作废")
+	if !otpExists {
+		t.Fatal("未开启认证限流时验证码不应因失败次数作废")
+	}
+	if recorder := postChallenge(t, manager, freshChallengeURL, map[string]any{
+		"action":   "verify_code",
+		"username": "bob",
+		"code":     sentCodes[2],
+	}); recorder.Code != http.StatusOK {
+		t.Fatalf("多次失败后正确验证码状态=%d body=%q", recorder.Code, recorder.Body.String())
 	}
 }
 

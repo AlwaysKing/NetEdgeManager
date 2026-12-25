@@ -28,6 +28,11 @@ const (
 
 	maxRateWindowSeconds = 30 * 24 * 60 * 60
 	maxRateAttempts      = 100000
+
+	DefaultAuthFailureWindowSeconds = 5 * 60
+	DefaultAuthMaxFailures          = 5
+	maxAuthFailureWindowSeconds     = maxRateWindowSeconds
+	maxAuthFailures                 = maxRateAttempts
 )
 
 // ProtectionCondition 描述防护规则的单个匹配条件。
@@ -43,7 +48,19 @@ type ProtectionRateLimit struct {
 	AutoBlacklist *AutoBlacklistConfig `json:"auto_blacklist,omitempty"`
 }
 
-// AutoBlacklistConfig 描述频率超限后自动加入黑名单的设置。
+// ProtectionAuthConfig 描述认证失败次数限制及自动加入黑名单的设置。
+type ProtectionAuthConfig struct {
+	FailureWindowSeconds int                  `json:"failure_window_seconds"`
+	MaxFailures          int                  `json:"max_failures"`
+	AutoBlacklist        *AutoBlacklistConfig `json:"auto_blacklist,omitempty"`
+}
+
+// Enabled 判断是否启用认证失败限流。
+func (config ProtectionAuthConfig) Enabled() bool {
+	return config.FailureWindowSeconds > 0 && config.MaxFailures > 0
+}
+
+// AutoBlacklistConfig 描述达到限制后自动加入黑名单的设置。
 type AutoBlacklistConfig struct {
 	Enabled         bool `json:"enabled"`
 	DurationSeconds int  `json:"duration_seconds"`
@@ -51,8 +68,9 @@ type AutoBlacklistConfig struct {
 
 // ProtectionBranch 描述条件命中或未命中后执行的行为。
 type ProtectionBranch struct {
-	Behavior  string               `json:"behavior"`
-	RateLimit *ProtectionRateLimit `json:"rate_limit,omitempty"`
+	Behavior  string                `json:"behavior"`
+	RateLimit *ProtectionRateLimit  `json:"rate_limit,omitempty"`
+	Auth      *ProtectionAuthConfig `json:"auth,omitempty"`
 }
 
 // ProtectionRule 描述一条可被流量转发引用的条件防护规则。
@@ -73,6 +91,7 @@ type compiledProtectionCondition struct {
 type compiledProtectionBranch struct {
 	behavior  string
 	rateLimit ProtectionRateLimit
+	auth      ProtectionAuthConfig
 }
 
 type compiledProtectionRule struct {
@@ -175,6 +194,8 @@ func normalizeAndValidateProtectionRules(rules []ProtectionRule) ([]ProtectionRu
 		normalized[index].Conditions = append([]ProtectionCondition(nil), normalized[index].Conditions...)
 		normalized[index].OnMatch.RateLimit = cloneProtectionRateLimit(normalized[index].OnMatch.RateLimit)
 		normalized[index].OnMiss.RateLimit = cloneProtectionRateLimit(normalized[index].OnMiss.RateLimit)
+		normalized[index].OnMatch.Auth = cloneProtectionAuthConfig(normalized[index].OnMatch.Auth)
+		normalized[index].OnMiss.Auth = cloneProtectionAuthConfig(normalized[index].OnMiss.Auth)
 	}
 
 	maxID := 0
@@ -262,11 +283,17 @@ func normalizeAndValidateProtectionRule(rule *ProtectionRule) error {
 func normalizeAndValidateProtectionBranch(branch *ProtectionBranch, field string) error {
 	branch.Behavior = strings.ToLower(strings.TrimSpace(branch.Behavior))
 	switch branch.Behavior {
-	case ProtectionBehaviorPass, ProtectionBehaviorDeny, ProtectionBehaviorAuth:
+	case ProtectionBehaviorPass, ProtectionBehaviorDeny:
 		if branch.RateLimit != nil {
 			return fmt.Errorf("%s: 只有 rate_limit 行为可以设置 rate_limit", field)
 		}
+		if branch.Auth != nil {
+			return fmt.Errorf("%s: 只有 auth 行为可以设置 auth", field)
+		}
 	case ProtectionBehaviorRateLimit:
+		if branch.Auth != nil {
+			return fmt.Errorf("%s: 只有 auth 行为可以设置 auth", field)
+		}
 		if branch.RateLimit == nil {
 			return fmt.Errorf("%s: rate_limit 行为缺少频率参数", field)
 		}
@@ -276,12 +303,22 @@ func normalizeAndValidateProtectionBranch(branch *ProtectionBranch, field string
 		if branch.RateLimit.MaxAttempts < 1 || branch.RateLimit.MaxAttempts > maxRateAttempts {
 			return fmt.Errorf("%s: max_attempts 必须在 1 到 %d 之间", field, maxRateAttempts)
 		}
-		if branch.RateLimit.AutoBlacklist != nil {
-			if !branch.RateLimit.AutoBlacklist.Enabled {
-				branch.RateLimit.AutoBlacklist = nil
-			} else if branch.RateLimit.AutoBlacklist.DurationSeconds < 0 ||
-				branch.RateLimit.AutoBlacklist.DurationSeconds > MaxBlacklistDurationSeconds {
-				return fmt.Errorf("%s: auto_blacklist duration_seconds 必须在 0 到 %d 之间，0 表示永久", field, MaxBlacklistDurationSeconds)
+		if err := normalizeAutoBlacklistConfig(&branch.RateLimit.AutoBlacklist, field); err != nil {
+			return err
+		}
+	case ProtectionBehaviorAuth:
+		if branch.RateLimit != nil {
+			return fmt.Errorf("%s: 只有 rate_limit 行为可以设置 rate_limit", field)
+		}
+		if branch.Auth != nil {
+			if branch.Auth.FailureWindowSeconds < 1 || branch.Auth.FailureWindowSeconds > maxAuthFailureWindowSeconds {
+				return fmt.Errorf("%s: failure_window_seconds 必须在 1 到 %d 之间", field, maxAuthFailureWindowSeconds)
+			}
+			if branch.Auth.MaxFailures < 1 || branch.Auth.MaxFailures > maxAuthFailures {
+				return fmt.Errorf("%s: max_failures 必须在 1 到 %d 之间", field, maxAuthFailures)
+			}
+			if err := normalizeAutoBlacklistConfig(&branch.Auth.AutoBlacklist, field); err != nil {
+				return err
 			}
 		}
 	default:
@@ -290,11 +327,46 @@ func normalizeAndValidateProtectionBranch(branch *ProtectionBranch, field string
 	return nil
 }
 
+func normalizeAutoBlacklistConfig(config **AutoBlacklistConfig, field string) error {
+	if config == nil || *config == nil {
+		return nil
+	}
+	if !(*config).Enabled {
+		*config = nil
+		return nil
+	}
+	if (*config).DurationSeconds < 0 ||
+		(*config).DurationSeconds > MaxBlacklistDurationSeconds {
+		return fmt.Errorf("%s: auto_blacklist duration_seconds 必须在 0 到 %d 之间，0 表示永久", field, MaxBlacklistDurationSeconds)
+	}
+	return nil
+}
+
+// DefaultProtectionAuthConfig 返回开启认证失败限流时的默认配置。
+func DefaultProtectionAuthConfig() ProtectionAuthConfig {
+	return ProtectionAuthConfig{
+		FailureWindowSeconds: DefaultAuthFailureWindowSeconds,
+		MaxFailures:          DefaultAuthMaxFailures,
+	}
+}
+
 func cloneProtectionRateLimit(rateLimit *ProtectionRateLimit) *ProtectionRateLimit {
 	if rateLimit == nil {
 		return nil
 	}
 	cloned := *rateLimit
+	if cloned.AutoBlacklist != nil {
+		autoBlacklist := *cloned.AutoBlacklist
+		cloned.AutoBlacklist = &autoBlacklist
+	}
+	return &cloned
+}
+
+func cloneProtectionAuthConfig(config *ProtectionAuthConfig) *ProtectionAuthConfig {
+	if config == nil {
+		return nil
+	}
+	cloned := *config
 	if cloned.AutoBlacklist != nil {
 		autoBlacklist := *cloned.AutoBlacklist
 		cloned.AutoBlacklist = &autoBlacklist
@@ -365,7 +437,11 @@ func compileProtectionRules(rules []ProtectionRule) (*compiledProtection, error)
 func compileProtectionBranch(branch ProtectionBranch, field string) (compiledProtectionBranch, error) {
 	compiled := compiledProtectionBranch{behavior: branch.Behavior}
 	switch branch.Behavior {
-	case ProtectionBehaviorPass, ProtectionBehaviorDeny, ProtectionBehaviorAuth:
+	case ProtectionBehaviorPass, ProtectionBehaviorDeny:
+	case ProtectionBehaviorAuth:
+		if branch.Auth != nil {
+			compiled.auth = *cloneProtectionAuthConfig(branch.Auth)
+		}
 	case ProtectionBehaviorRateLimit:
 		if branch.RateLimit == nil {
 			return compiledProtectionBranch{}, fmt.Errorf("%s 缺少频率参数", field)
@@ -403,7 +479,7 @@ func (compiled *compiledProtection) evaluate(
 	now time.Time,
 	allowAuthOptions ...bool,
 ) (bool, bool, string) {
-	allowed, requiresAuth, _, _, reason := compiled.evaluateDetailed(
+	allowed, requiresAuth, _, _, _, reason := compiled.evaluateDetailed(
 		ruleIDs,
 		ip,
 		locator,
@@ -423,10 +499,10 @@ func (compiled *compiledProtection) evaluateDetailed(
 	limiter *attemptLimiter,
 	now time.Time,
 	allowAuthOptions ...bool,
-) (bool, bool, int, string, string) {
+) (bool, bool, int, string, ProtectionAuthConfig, string) {
 	allowAuth := len(allowAuthOptions) > 0 && allowAuthOptions[0]
 	if len(ruleIDs) == 0 {
-		return true, false, 0, "", ""
+		return true, false, 0, "", ProtectionAuthConfig{}, ""
 	}
 	if ipv4 := ip.To4(); ipv4 != nil {
 		ip = ipv4
@@ -454,6 +530,7 @@ func (compiled *compiledProtection) evaluateDetailed(
 	requiresAuth := false
 	authRuleID := 0
 	authRuleName := ""
+	authConfig := ProtectionAuthConfig{}
 	if compiled != nil {
 		rulesByID = compiled.byID
 	}
@@ -461,7 +538,7 @@ func (compiled *compiledProtection) evaluateDetailed(
 		if id == BuiltinBlacklistRuleID {
 			if blacklist != nil {
 				if record, exists := blacklist.activeForClient(clientKey, now); exists {
-					return false, false, 0, "", fmt.Sprintf(
+					return false, false, 0, "", ProtectionAuthConfig{}, fmt.Sprintf(
 						"命中防护规则“黑名单”：由防护规则“%s”加入，封禁%s",
 						record.RuleName,
 						formatBlacklistDuration(record.DurationSeconds),
@@ -474,18 +551,9 @@ func (compiled *compiledProtection) evaluateDetailed(
 		if !exists {
 			continue
 		}
-		if blacklist != nil {
-			if record, exists := blacklist.active(id, clientKey, now); exists {
-				return false, false, 0, "", fmt.Sprintf(
-					"命中防护规则“%s”的自动黑名单（封禁%s）",
-					rule.name,
-					formatBlacklistDuration(record.DurationSeconds),
-				)
-			}
-		}
 		matched, regionUnavailable := rule.matches(ip, lookupLocation, locator != nil)
 		if regionUnavailable {
-			return false, false, 0, "", fmt.Sprintf("触发防护规则“%s”：GeoIP 城市数据库不可用，地区条件无法校验，已拒绝访问", rule.name)
+			return false, false, 0, "", ProtectionAuthConfig{}, fmt.Sprintf("触发防护规则“%s”：GeoIP 城市数据库不可用，地区条件无法校验，已拒绝访问", rule.name)
 		}
 		branch := rule.onMiss
 		branchKey := ProtectionBranchMiss
@@ -495,20 +563,31 @@ func (compiled *compiledProtection) evaluateDetailed(
 			branchKey = ProtectionBranchMatch
 			branchLabel = "命中"
 		}
+		if blacklist != nil &&
+			(branch.behavior != ProtectionBehaviorAuth || branch.auth.Enabled()) {
+			if record, exists := blacklist.active(id, clientKey, now); exists {
+				return false, false, 0, "", ProtectionAuthConfig{}, fmt.Sprintf(
+					"命中防护规则“%s”的自动黑名单（封禁%s）",
+					rule.name,
+					formatBlacklistDuration(record.DurationSeconds),
+				)
+			}
+		}
 
 		switch branch.behavior {
 		case ProtectionBehaviorPass:
 			continue
 		case ProtectionBehaviorDeny:
-			return false, false, 0, "", fmt.Sprintf("触发防护规则“%s”：%s后拒绝访问", rule.name, branchLabel)
+			return false, false, 0, "", ProtectionAuthConfig{}, fmt.Sprintf("触发防护规则“%s”：%s后拒绝访问", rule.name, branchLabel)
 		case ProtectionBehaviorAuth:
 			if !allowAuth {
-				return false, false, 0, "", fmt.Sprintf("触发防护规则“%s”：认证行为仅支持反向代理", rule.name)
+				return false, false, 0, "", ProtectionAuthConfig{}, fmt.Sprintf("触发防护规则“%s”：认证行为仅支持反向代理", rule.name)
 			}
 			requiresAuth = true
 			if authRuleID == 0 {
 				authRuleID = id
 				authRuleName = rule.name
+				authConfig = branch.auth
 			}
 		case ProtectionBehaviorRateLimit:
 			if limiter == nil {
@@ -522,19 +601,19 @@ func (compiled *compiledProtection) evaluateDetailed(
 					_, added := blacklist.add(id, rule.name, clientKey, autoBlacklist.DurationSeconds, now)
 					limiter.resetKey(key)
 					if added {
-						return false, false, 0, "", fmt.Sprintf(
+						return false, false, 0, "", ProtectionAuthConfig{}, fmt.Sprintf(
 							"触发防护规则“%s”频率限制：来源 IP 已自动加入黑名单（封禁%s）",
 							rule.name,
 							formatBlacklistDuration(autoBlacklist.DurationSeconds),
 						)
 					}
-					return false, false, 0, "", fmt.Sprintf("触发防护规则“%s”频率限制（黑名单已满，暂时仅拒绝）", rule.name)
+					return false, false, 0, "", ProtectionAuthConfig{}, fmt.Sprintf("触发防护规则“%s”频率限制（黑名单已满，暂时仅拒绝）", rule.name)
 				}
-				return false, false, 0, "", fmt.Sprintf("触发防护规则“%s”频率限制（每 %s 最多 %d 次）", rule.name, formatWindowSeconds(branch.rateLimit.WindowSeconds), branch.rateLimit.MaxAttempts)
+				return false, false, 0, "", ProtectionAuthConfig{}, fmt.Sprintf("触发防护规则“%s”频率限制（每 %s 最多 %d 次）", rule.name, formatWindowSeconds(branch.rateLimit.WindowSeconds), branch.rateLimit.MaxAttempts)
 			}
 		}
 	}
-	return true, requiresAuth, authRuleID, authRuleName, ""
+	return true, requiresAuth, authRuleID, authRuleName, authConfig, ""
 }
 
 func (rule compiledProtectionRule) matches(ip net.IP, lookupLocation func() (geoip.Location, bool), hasGeoIP bool) (bool, bool) {

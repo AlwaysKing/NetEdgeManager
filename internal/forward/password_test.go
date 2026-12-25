@@ -25,6 +25,18 @@ func TestAdminPasswordHashAndVerify(t *testing.T) {
 	}
 }
 
+func TestDefaultAdminPasswordHash(t *testing.T) {
+	if got := ResolveAdminPasswordHash(""); got != defaultAdminPasswordHash {
+		t.Fatalf("ResolveAdminPasswordHash(\"\") = %q", got)
+	}
+	if !IsValidAdminPasswordHash(defaultAdminPasswordHash) {
+		t.Fatal("默认管理密码哈希格式无效")
+	}
+	if !VerifyAdminPassword("abcd.1234", defaultAdminPasswordHash) {
+		t.Fatal("默认管理密码校验失败")
+	}
+}
+
 func TestAdminPasswordRejectsInvalidInput(t *testing.T) {
 	if _, err := HashAdminPassword("short"); err == nil {
 		t.Fatal("短密码应被拒绝")

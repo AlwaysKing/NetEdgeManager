@@ -264,6 +264,7 @@ func TestReverseProxySiteAndRuleAPI(t *testing.T) {
 		"rewrite_host":         true,
 		"x_forwarded":          false,
 		"insecure_skip_verify": true,
+		"upstream_http2":       true,
 		"dns_sync":             true,
 		"protection_rule_ids":  []int{2, 0},
 	})
@@ -277,6 +278,7 @@ func TestReverseProxySiteAndRuleAPI(t *testing.T) {
 		fake.createRuleInput.XForwarded == nil ||
 		*fake.createRuleInput.XForwarded ||
 		!fake.createRuleInput.InsecureSkipVerify ||
+		!fake.createRuleInput.UpstreamHTTP2 ||
 		!fake.createRuleInput.DNSSync ||
 		len(fake.createRuleInput.ProtectionRuleIDs) != 2 {
 		t.Fatalf("create rule input = site %d %#v", fake.createRuleSiteID, fake.createRuleInput)
@@ -288,6 +290,7 @@ func TestReverseProxySiteAndRuleAPI(t *testing.T) {
 		"rewrite_host":         true,
 		"x_forwarded":          true,
 		"insecure_skip_verify": true,
+		"upstream_http2":       true,
 		"dns_sync":             true,
 	})
 	if updateRuleResponse.Code != http.StatusOK {
@@ -305,6 +308,8 @@ func TestReverseProxySiteAndRuleAPI(t *testing.T) {
 		!*fake.updateRulePatch.XForwarded ||
 		fake.updateRulePatch.InsecureSkipVerify == nil ||
 		!*fake.updateRulePatch.InsecureSkipVerify ||
+		fake.updateRulePatch.UpstreamHTTP2 == nil ||
+		!*fake.updateRulePatch.UpstreamHTTP2 ||
 		fake.updateRulePatch.DNSSync == nil ||
 		!*fake.updateRulePatch.DNSSync {
 		t.Fatalf("update rule patch = site %d rule %d %#v", fake.updateRuleSiteID, fake.updateRuleID, fake.updateRulePatch)

@@ -47,10 +47,19 @@ func main() {
 		logger.Info("未找到配置，已在数据库中创建默认配置", "database", databasePath, "admin_port", config.AdminPort)
 	}
 
+	recordDatabasePath := forward.RecordDatabasePath(databasePath)
+	recordDatabase, err := forward.OpenRecordDatabase(recordDatabasePath)
+	if err != nil {
+		logger.Error("打开转发记录数据库失败", "database", recordDatabasePath, "error", err)
+		_ = database.Close()
+		os.Exit(1)
+	}
+
 	geoPath := filepath.Join(filepath.Dir(databasePath), "geoip.mmdb")
 	manager := forward.NewManager(logger)
-	if err := manager.SetRecordDatabase(database); err != nil {
-		logger.Error("启用转发记录数据库失败", "database", databasePath, "error", err)
+	if err := manager.SetRecordDatabase(recordDatabase); err != nil {
+		logger.Error("启用转发记录数据库失败", "database", recordDatabasePath, "error", err)
+		_ = recordDatabase.Close()
 		_ = database.Close()
 		os.Exit(1)
 	}
@@ -70,6 +79,7 @@ func main() {
 	if err := manager.Start(config); err != nil {
 		logger.Error("启动端口转发失败", "error", err)
 		_ = manager.Close()
+		_ = recordDatabase.Close()
 		_ = database.Close()
 		os.Exit(1)
 	}
@@ -78,9 +88,11 @@ func main() {
 	if err != nil {
 		logger.Error("启动认证管理失败", "error", err)
 		_ = manager.Close()
+		_ = recordDatabase.Close()
 		_ = database.Close()
 		os.Exit(1)
 	}
+	accessAuthManager.SetProtectionBlacklistProvider(manager)
 	adminServer.SetAccessAuthManager(accessAuthManager)
 
 	proxyManager, err := reverseproxy.NewManager(database.SQLDB(), logger, func(port int) string {
@@ -97,6 +109,7 @@ func main() {
 	if err != nil {
 		logger.Error("启动反向代理管理失败", "error", err)
 		_ = manager.Close()
+		_ = recordDatabase.Close()
 		_ = database.Close()
 		os.Exit(1)
 	}
@@ -108,6 +121,7 @@ func main() {
 		logger.Error("启动 DDNS 管理失败", "error", err)
 		_ = proxyManager.Close(context.Background())
 		_ = manager.Close()
+		_ = recordDatabase.Close()
 		_ = database.Close()
 		os.Exit(1)
 	}
@@ -131,6 +145,7 @@ func main() {
 		_ = ddnsManager.Close(context.Background())
 		_ = proxyManager.Close(context.Background())
 		_ = manager.Close()
+		_ = recordDatabase.Close()
 		_ = database.Close()
 		os.Exit(1)
 	}
@@ -141,6 +156,7 @@ func main() {
 		_ = proxyManager.Close(context.Background())
 		_ = certificateManager.Close()
 		_ = manager.Close()
+		_ = recordDatabase.Close()
 		_ = database.Close()
 		os.Exit(1)
 	}
@@ -150,6 +166,7 @@ func main() {
 		_ = proxyManager.Close(context.Background())
 		_ = certificateManager.Close()
 		_ = manager.Close()
+		_ = recordDatabase.Close()
 		_ = database.Close()
 		os.Exit(1)
 	}
@@ -163,6 +180,7 @@ func main() {
 		_ = proxyManager.Close(context.Background())
 		_ = certificateManager.Close()
 		_ = manager.Close()
+		_ = recordDatabase.Close()
 		_ = database.Close()
 		os.Exit(1)
 	}
@@ -194,8 +212,9 @@ func main() {
 	certificateErr := certificateManager.Close()
 	ddnsErr := ddnsManager.Close(shutdownContext)
 	managerErr := manager.Close()
+	recordDatabaseErr := recordDatabase.Close()
 	databaseErr := database.Close()
-	if err := errors.Join(adminErr, proxyErr, certificateErr, ddnsErr, managerErr, databaseErr); err != nil {
+	if err := errors.Join(adminErr, proxyErr, certificateErr, ddnsErr, managerErr, recordDatabaseErr, databaseErr); err != nil {
 		logger.Error("关闭失败", "error", err)
 		os.Exit(1)
 	}

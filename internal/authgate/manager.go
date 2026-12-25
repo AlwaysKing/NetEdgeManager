@@ -37,12 +37,8 @@ const (
 	BarkCodeExpiry           = time.Minute
 	BarkCodeCooldown         = 30 * time.Second
 	BarkCodeLength           = 4
-	MaxBarkCodeAttempts      = 5
 	challengePathPrefix      = "/.netedgemanager-auth/"
 	maxChallengeBody         = 4096
-	maxChallengeTries        = 5
-	maxAuthFailuresIP        = 5
-	authFailureWindow        = 5 * time.Minute
 	barkRequestTimeout       = 10 * time.Second
 	barkNotificationTitle    = "网络边界管理"
 	maxBarkResponseBodyBytes = 4096
@@ -53,6 +49,12 @@ type Settings struct {
 	HeaderName string `json:"header_name"`
 	CookieName string `json:"cookie_name"`
 	UserCount  int    `json:"user_count"`
+}
+
+// ProtectionBlacklistProvider 提供防护规则动态黑名单的写入和检查能力。
+type ProtectionBlacklistProvider interface {
+	AddAutomaticBlacklistEntry(ruleID int, ruleName, clientIP string, durationSeconds int, now time.Time) bool
+	RuleBlacklistActive(ruleID int, clientIP string, now time.Time) bool
 }
 
 type config struct {
@@ -66,20 +68,25 @@ type challenge struct {
 	originalURL  string
 	authRuleID   int
 	authRuleName string
+	authConfig   forward.ProtectionAuthConfig
 	expiresAt    time.Time
-	attempts     int
+}
+
+type authFailureKey struct {
+	ruleID int
+	client string
 }
 
 type authFailure struct {
-	first time.Time
-	count int
+	first  time.Time
+	count  int
+	window time.Duration
 }
 
 type otpState struct {
 	codeMAC    []byte
 	expiresAt  time.Time
 	nextSendAt time.Time
-	attempts   int
 }
 
 type tokenClaims struct {
@@ -95,13 +102,14 @@ type Manager struct {
 	barkClient *http.Client
 	now        func() time.Time
 
-	mu          sync.Mutex
-	config      config
-	users       map[int]*authUser
-	usernameIDs map[string]int
-	challenges  map[string]*challenge
-	failures    map[string]authFailure
-	otps        map[int]*otpState
+	mu                  sync.Mutex
+	config              config
+	users               map[int]*authUser
+	usernameIDs         map[string]int
+	challenges          map[string]*challenge
+	failures            map[authFailureKey]authFailure
+	otps                map[int]*otpState
+	protectionBlacklist ProtectionBlacklistProvider
 }
 
 // NewManager 初始化认证配置表和认证用户表。
@@ -163,7 +171,7 @@ func NewManager(database *sql.DB, logger *slog.Logger) (*Manager, error) {
 		users:       users,
 		usernameIDs: usernameIDs,
 		challenges:  make(map[string]*challenge),
-		failures:    make(map[string]authFailure),
+		failures:    make(map[authFailureKey]authFailure),
 		otps:        make(map[int]*otpState),
 	}, nil
 }
@@ -173,6 +181,28 @@ func (manager *Manager) nowTime() time.Time {
 		return manager.now()
 	}
 	return time.Now()
+}
+
+// SetProtectionBlacklistProvider 设置用于记录认证失败自动拉黑的黑名单提供器。
+func (manager *Manager) SetProtectionBlacklistProvider(provider ProtectionBlacklistProvider) {
+	manager.mu.Lock()
+	manager.protectionBlacklist = provider
+	manager.mu.Unlock()
+}
+
+func normalizeProtectionAuthConfig(config forward.ProtectionAuthConfig) forward.ProtectionAuthConfig {
+	if !config.Enabled() {
+		return forward.ProtectionAuthConfig{}
+	}
+	if config.AutoBlacklist != nil {
+		autoBlacklist := *config.AutoBlacklist
+		if autoBlacklist.Enabled {
+			config.AutoBlacklist = &autoBlacklist
+		} else {
+			config.AutoBlacklist = nil
+		}
+	}
+	return config
 }
 
 // Settings 返回当前认证管理全局配置。
@@ -258,6 +288,7 @@ func (manager *Manager) CreateChallenge(
 	originalURL string,
 	authRuleID int,
 	authRuleName string,
+	authConfig forward.ProtectionAuthConfig,
 ) (string, error) {
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
@@ -276,6 +307,7 @@ func (manager *Manager) CreateChallenge(
 		originalURL:  originalURL,
 		authRuleID:   authRuleID,
 		authRuleName: authRuleName,
+		authConfig:   normalizeProtectionAuthConfig(authConfig),
 		expiresAt:    now.Add(ChallengeTTL),
 	}
 
@@ -375,6 +407,23 @@ func (manager *Manager) serveChallenge(
 	writer.Header().Set("Content-Security-Policy",
 		"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 
+	clientKey := requestHost(request.RemoteAddr)
+	now := manager.nowTime()
+	manager.mu.Lock()
+	manager.pruneLocked(now)
+	current, active := manager.activeChallengeLocked(id, port, protocol, host, now)
+	if !active {
+		manager.mu.Unlock()
+		writeJSON(writer, http.StatusGone, map[string]string{"error": "认证页面已失效，请重新访问原页面"})
+		return true
+	}
+	if manager.challengeBlockedLocked(current, clientKey, now) {
+		manager.mu.Unlock()
+		writeJSON(writer, http.StatusUnauthorized, map[string]string{"error": "认证失败"})
+		return true
+	}
+	manager.mu.Unlock()
+
 	if request.Method != http.MethodPost {
 		if request.Method != http.MethodGet && request.Method != http.MethodHead {
 			writer.Header().Set("Allow", http.MethodGet+", "+http.MethodPost)
@@ -406,25 +455,9 @@ func (manager *Manager) serveChallenge(
 		return true
 	}
 
-	clientKey := requestHost(request.RemoteAddr)
-	now := manager.nowTime()
-	manager.mu.Lock()
-	manager.pruneLocked(now)
-	if _, active := manager.activeChallengeLocked(id, port, protocol, host, now); !active {
-		manager.mu.Unlock()
-		writeJSON(writer, http.StatusGone, map[string]string{"error": "认证页面已失效，请重新访问原页面"})
-		return true
-	}
-	if manager.failureBlockedLocked(clientKey, now) {
-		manager.mu.Unlock()
-		writeJSON(writer, http.StatusTooManyRequests, map[string]string{"error": "验证失败次数过多，请稍后再试"})
-		return true
-	}
-	manager.mu.Unlock()
-
 	switch strings.ToLower(strings.TrimSpace(payload.Action)) {
 	case "lookup":
-		manager.handleLookup(writer, id, port, protocol, host, payload.Username)
+		manager.handleLookup(writer, id, port, protocol, host, payload.Username, clientKey)
 	case "password":
 		manager.handlePassword(
 			writer, request, id, port, protocol, host,
@@ -453,11 +486,18 @@ func (manager *Manager) handleLookup(
 	protocol string,
 	host string,
 	username string,
+	clientKey string,
 ) {
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
-	if _, active := manager.activeChallengeLocked(id, port, protocol, host, manager.nowTime()); !active {
+	now := manager.nowTime()
+	current, active := manager.activeChallengeLocked(id, port, protocol, host, now)
+	if !active {
 		writeJSON(writer, http.StatusGone, map[string]string{"error": "认证页面已失效，请重新访问原页面"})
+		return
+	}
+	if manager.challengeBlockedLocked(current, clientKey, now) {
+		writeJSON(writer, http.StatusUnauthorized, map[string]string{"error": "认证失败"})
 		return
 	}
 	user := manager.findUserByUsernameLocked(username)
@@ -494,26 +534,20 @@ func (manager *Manager) handlePassword(
 		writeJSON(writer, http.StatusGone, map[string]string{"error": "认证页面已失效，请重新访问原页面"})
 		return
 	}
-	if current.attempts >= maxChallengeTries {
-		delete(manager.challenges, id)
+	if manager.challengeBlockedLocked(current, clientKey, now) {
 		manager.mu.Unlock()
-		writeJSON(writer, http.StatusTooManyRequests, map[string]string{"error": "验证失败次数过多，请重新访问原页面"})
+		writeJSON(writer, http.StatusUnauthorized, map[string]string{"error": "认证失败"})
 		return
 	}
 	user := manager.findUserByUsernameLocked(username)
 	if user == nil || user.PasswordHash == "" {
-		current.attempts++
-		manager.recordFailureLocked(clientKey, now)
+		manager.recordFailureLocked(current.authRuleID, current.authRuleName, clientKey, current.authConfig, now)
 		manager.mu.Unlock()
 		writeJSON(writer, http.StatusUnauthorized, map[string]string{"error": "用户名或密码不正确"})
 		return
 	}
 	if !forward.VerifyAdminPassword(password, user.PasswordHash) {
-		current.attempts++
-		manager.recordFailureLocked(clientKey, now)
-		if current.attempts >= maxChallengeTries {
-			delete(manager.challenges, id)
-		}
+		manager.recordFailureLocked(current.authRuleID, current.authRuleName, clientKey, current.authConfig, now)
 		manager.mu.Unlock()
 		writeJSON(writer, http.StatusUnauthorized, map[string]string{"error": "用户名或密码不正确"})
 		return
@@ -526,7 +560,7 @@ func (manager *Manager) handlePassword(
 	tokenTTL := user.TokenTTLSeconds
 	delete(manager.challenges, id)
 	delete(manager.otps, userID)
-	delete(manager.failures, clientKey)
+	delete(manager.failures, authFailureKey{ruleID: current.authRuleID, client: clientKey})
 	manager.mu.Unlock()
 	if protocol == "test" {
 		writeJSON(writer, http.StatusOK, map[string]any{
@@ -561,9 +595,15 @@ func (manager *Manager) handleSendBarkCode(
 
 	manager.mu.Lock()
 	now := manager.nowTime()
-	if _, active := manager.activeChallengeLocked(id, port, protocol, host, now); !active {
+	current, active := manager.activeChallengeLocked(id, port, protocol, host, now)
+	if !active {
 		manager.mu.Unlock()
 		writeJSON(writer, http.StatusGone, map[string]string{"error": "认证页面已失效，请重新访问原页面"})
+		return
+	}
+	if manager.challengeBlockedLocked(current, clientKey, now) {
+		manager.mu.Unlock()
+		writeJSON(writer, http.StatusUnauthorized, map[string]string{"error": "认证失败"})
 		return
 	}
 	user := manager.findUserByUsernameLocked(username)
@@ -614,12 +654,21 @@ func (manager *Manager) handleSendBarkCode(
 
 	manager.mu.Lock()
 	now = manager.nowTime()
-	if _, active := manager.activeChallengeLocked(id, port, protocol, host, now); !active {
+	current, active = manager.activeChallengeLocked(id, port, protocol, host, now)
+	if !active {
 		if manager.otps[userID] == reservation {
 			delete(manager.otps, userID)
 		}
 		manager.mu.Unlock()
 		writeJSON(writer, http.StatusGone, map[string]string{"error": "认证页面已失效，请重新访问原页面"})
+		return
+	}
+	if manager.challengeBlockedLocked(current, clientKey, now) {
+		if manager.otps[userID] == reservation {
+			delete(manager.otps, userID)
+		}
+		manager.mu.Unlock()
+		writeJSON(writer, http.StatusUnauthorized, map[string]string{"error": "认证失败"})
 		return
 	}
 	currentUser, exists := manager.users[userID]
@@ -629,6 +678,11 @@ func (manager *Manager) handleSendBarkCode(
 		}
 		manager.mu.Unlock()
 		writeJSON(writer, http.StatusUnauthorized, map[string]string{"error": "认证用户配置已变化，请重新验证"})
+		return
+	}
+	if manager.otps[userID] != reservation {
+		manager.mu.Unlock()
+		writeJSON(writer, http.StatusUnauthorized, map[string]string{"error": "认证请求已变化，请重新验证"})
 		return
 	}
 	manager.otps[userID] = &otpState{
@@ -656,12 +710,6 @@ func (manager *Manager) handleVerifyBarkCode(
 	clientKey string,
 ) {
 	code = strings.TrimSpace(code)
-	if len(code) != BarkCodeLength || strings.IndexFunc(code, func(value rune) bool {
-		return value < '0' || value > '9'
-	}) >= 0 {
-		writeJSON(writer, http.StatusBadRequest, map[string]string{"error": "请输入 4 位数字验证码"})
-		return
-	}
 
 	manager.mu.Lock()
 	now := manager.nowTime()
@@ -671,39 +719,37 @@ func (manager *Manager) handleVerifyBarkCode(
 		writeJSON(writer, http.StatusGone, map[string]string{"error": "认证页面已失效，请重新访问原页面"})
 		return
 	}
+	if manager.challengeBlockedLocked(currentChallenge, clientKey, now) {
+		manager.mu.Unlock()
+		writeJSON(writer, http.StatusUnauthorized, map[string]string{"error": "认证失败"})
+		return
+	}
+	if len(code) != BarkCodeLength || strings.IndexFunc(code, func(value rune) bool {
+		return value < '0' || value > '9'
+	}) >= 0 {
+		manager.mu.Unlock()
+		writeJSON(writer, http.StatusBadRequest, map[string]string{"error": "请输入 4 位数字验证码"})
+		return
+	}
 	user := manager.findUserByUsernameLocked(username)
 	if user == nil || user.BarkURL == "" {
-		manager.recordFailureLocked(clientKey, now)
+		manager.recordFailureLocked(currentChallenge.authRuleID, currentChallenge.authRuleName, clientKey, currentChallenge.authConfig, now)
 		manager.mu.Unlock()
 		writeJSON(writer, http.StatusUnauthorized, map[string]string{"error": "验证码不正确"})
 		return
 	}
 	state := manager.otps[user.ID]
 	if state == nil || state.codeMAC == nil || !now.Before(state.expiresAt) {
-		if state != nil && !now.Before(state.expiresAt) {
+		if state != nil && state.codeMAC != nil && !now.Before(state.expiresAt) {
 			delete(manager.otps, user.ID)
 		}
 		manager.mu.Unlock()
 		writeJSON(writer, http.StatusUnauthorized, map[string]string{"error": "验证码不存在或已过期"})
 		return
 	}
-	if state.attempts >= MaxBarkCodeAttempts {
-		delete(manager.otps, user.ID)
-		manager.mu.Unlock()
-		writeJSON(writer, http.StatusTooManyRequests, map[string]string{"error": "验证码尝试次数过多，请重新发送"})
-		return
-	}
 	expected := manager.otpMACLocked(manager.config.signingKey, user.ID, code)
 	if subtle.ConstantTimeCompare(state.codeMAC, expected) != 1 {
-		state.attempts++
-		currentChallenge.attempts++
-		manager.recordFailureLocked(clientKey, now)
-		if state.attempts >= MaxBarkCodeAttempts {
-			delete(manager.otps, user.ID)
-		}
-		if currentChallenge.attempts >= maxChallengeTries {
-			delete(manager.challenges, id)
-		}
+		manager.recordFailureLocked(currentChallenge.authRuleID, currentChallenge.authRuleName, clientKey, currentChallenge.authConfig, now)
 		manager.mu.Unlock()
 		writeJSON(writer, http.StatusUnauthorized, map[string]string{"error": "验证码不正确"})
 		return
@@ -716,7 +762,7 @@ func (manager *Manager) handleVerifyBarkCode(
 	tokenTTL := user.TokenTTLSeconds
 	delete(manager.challenges, id)
 	delete(manager.otps, userID)
-	delete(manager.failures, clientKey)
+	delete(manager.failures, authFailureKey{ruleID: currentChallenge.authRuleID, client: clientKey})
 	manager.mu.Unlock()
 	if protocol == "test" {
 		writeJSON(writer, http.StatusOK, map[string]any{
@@ -784,19 +830,69 @@ func (manager *Manager) activeChallengeLocked(
 	return current, true
 }
 
-func (manager *Manager) failureBlockedLocked(clientKey string, now time.Time) bool {
-	failure, blocked := manager.failures[clientKey]
-	return blocked && failure.count >= maxAuthFailuresIP && now.Sub(failure.first) < authFailureWindow
+func (manager *Manager) challengeBlockedLocked(current *challenge, clientKey string, now time.Time) bool {
+	if current == nil || !current.authConfig.Enabled() {
+		return false
+	}
+	if manager.protectionBlacklist != nil &&
+		manager.protectionBlacklist.RuleBlacklistActive(current.authRuleID, clientKey, now) {
+		return true
+	}
+	return manager.failureBlockedLocked(current.authRuleID, clientKey, current.authConfig, now)
 }
 
-func (manager *Manager) recordFailureLocked(clientKey string, now time.Time) {
-	failure := manager.failures[clientKey]
-	if failure.first.IsZero() || now.Sub(failure.first) >= authFailureWindow {
-		manager.failures[clientKey] = authFailure{first: now, count: 1}
+func (manager *Manager) failureBlockedLocked(
+	ruleID int,
+	clientKey string,
+	config forward.ProtectionAuthConfig,
+	now time.Time,
+) bool {
+	config = normalizeProtectionAuthConfig(config)
+	if !config.Enabled() {
+		return false
+	}
+	failure, blocked := manager.failures[authFailureKey{ruleID: ruleID, client: clientKey}]
+	window := time.Duration(config.FailureWindowSeconds) * time.Second
+	return blocked && failure.count >= config.MaxFailures && now.Sub(failure.first) < window
+}
+
+func (manager *Manager) recordFailureLocked(
+	ruleID int,
+	ruleName string,
+	clientKey string,
+	config forward.ProtectionAuthConfig,
+	now time.Time,
+) {
+	config = normalizeProtectionAuthConfig(config)
+	if !config.Enabled() {
 		return
 	}
+	key := authFailureKey{ruleID: ruleID, client: clientKey}
+	window := time.Duration(config.FailureWindowSeconds) * time.Second
+	failure := manager.failures[key]
+	if failure.first.IsZero() || now.Sub(failure.first) >= window {
+		failure = authFailure{first: now, window: window}
+	}
 	failure.count++
-	manager.failures[clientKey] = failure
+	failure.window = window
+	manager.failures[key] = failure
+
+	if failure.count < config.MaxFailures {
+		return
+	}
+	autoBlacklist := config.AutoBlacklist
+	if autoBlacklist == nil || !autoBlacklist.Enabled || manager.protectionBlacklist == nil {
+		return
+	}
+	if manager.protectionBlacklist.AddAutomaticBlacklistEntry(
+		ruleID,
+		ruleName,
+		clientKey,
+		autoBlacklist.DurationSeconds,
+		now,
+	) {
+		delete(manager.failures, key)
+	}
 }
 
 func (manager *Manager) pruneLocked(now time.Time) {
@@ -806,7 +902,11 @@ func (manager *Manager) pruneLocked(now time.Time) {
 		}
 	}
 	for key, failure := range manager.failures {
-		if now.Sub(failure.first) >= authFailureWindow {
+		window := failure.window
+		if window <= 0 {
+			window = time.Duration(forward.DefaultAuthFailureWindowSeconds) * time.Second
+		}
+		if now.Sub(failure.first) >= window {
 			delete(manager.failures, key)
 		}
 	}

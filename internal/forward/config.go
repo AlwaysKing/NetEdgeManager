@@ -20,16 +20,81 @@ const (
 	protocolTCP = "tcp"
 	protocolUDP = "udp"
 	protocolAll = "all"
+
+	DefaultAdminLoginWindowSeconds      = 5 * 60
+	DefaultAdminLoginMaxFailures        = 5
+	DefaultAdminLoginAutoBanSeconds     = 60 * 60
+	MaxAdminLoginWindowSeconds          = 30 * 24 * 60 * 60
+	MaxAdminLoginFailures               = 100000
+	MaxAdminLoginAutoBanDurationSeconds = 30 * 24 * 60 * 60
 )
 
 // Config 描述管理页面和流量转发配置。
 type Config struct {
-	AdminPort              int              `json:"admin_port"`
-	AdminProtectionRuleIDs []int            `json:"admin_protection_rule_ids,omitempty"`
-	AdminPasswordHash      string           `json:"admin_password_hash,omitempty"`
-	PersistentSessions     bool             `json:"persistent_sessions,omitempty"`
-	Rules                  []Rule           `json:"rules"`
-	ProtectionRules        []ProtectionRule `json:"protection_rules"`
+	AdminPort int `json:"admin_port"`
+	// AdminProtectionRuleIDs 仅用于兼容旧配置读取，标准化后会清空且不再生效。
+	AdminProtectionRuleIDs []int                      `json:"admin_protection_rule_ids,omitempty"`
+	AdminPasswordHash      string                     `json:"admin_password_hash,omitempty"`
+	PersistentSessions     bool                       `json:"persistent_sessions,omitempty"`
+	AdminLoginProtection   AdminLoginProtectionConfig `json:"admin_login_protection"`
+	Rules                  []Rule                     `json:"rules"`
+	ProtectionRules        []ProtectionRule           `json:"protection_rules"`
+}
+
+// AdminLoginProtectionConfig 描述管理面板独立登录失败保护设置。
+type AdminLoginProtectionConfig struct {
+	Enabled       bool                    `json:"enabled"`
+	WindowSeconds int                     `json:"window_seconds"`
+	MaxFailures   int                     `json:"max_failures"`
+	AutoBan       AdminLoginAutoBanConfig `json:"auto_ban"`
+}
+
+// AdminLoginAutoBanConfig 描述管理面板登录失败后的自动封禁设置。
+type AdminLoginAutoBanConfig struct {
+	Enabled         bool `json:"enabled"`
+	DurationSeconds int  `json:"duration_seconds"`
+}
+
+// DefaultAdminLoginProtectionConfig 返回管理面板登录保护的默认配置。
+func DefaultAdminLoginProtectionConfig() AdminLoginProtectionConfig {
+	return AdminLoginProtectionConfig{
+		WindowSeconds: DefaultAdminLoginWindowSeconds,
+		MaxFailures:   DefaultAdminLoginMaxFailures,
+		AutoBan: AdminLoginAutoBanConfig{
+			DurationSeconds: DefaultAdminLoginAutoBanSeconds,
+		},
+	}
+}
+
+// NormalizeAndValidateAdminLoginProtection 标准化并校验管理面板登录保护配置。
+func NormalizeAndValidateAdminLoginProtection(config *AdminLoginProtectionConfig) error {
+	if config == nil {
+		return nil
+	}
+	defaults := DefaultAdminLoginProtectionConfig()
+	if config.WindowSeconds == 0 {
+		config.WindowSeconds = defaults.WindowSeconds
+	}
+	if config.MaxFailures == 0 {
+		config.MaxFailures = defaults.MaxFailures
+	}
+	if config.AutoBan.DurationSeconds == 0 && !config.AutoBan.Enabled {
+		config.AutoBan.DurationSeconds = defaults.AutoBan.DurationSeconds
+	}
+	if !config.Enabled {
+		config.AutoBan.Enabled = false
+	}
+	if config.WindowSeconds < 1 || config.WindowSeconds > MaxAdminLoginWindowSeconds {
+		return fmt.Errorf("window_seconds 必须在 1 到 %d 之间", MaxAdminLoginWindowSeconds)
+	}
+	if config.MaxFailures < 1 || config.MaxFailures > MaxAdminLoginFailures {
+		return fmt.Errorf("max_failures 必须在 1 到 %d 之间", MaxAdminLoginFailures)
+	}
+	if config.AutoBan.DurationSeconds < 0 ||
+		config.AutoBan.DurationSeconds > MaxAdminLoginAutoBanDurationSeconds {
+		return fmt.Errorf("auto_ban duration_seconds 必须在 0 到 %d 之间，0 表示永久", MaxAdminLoginAutoBanDurationSeconds)
+	}
+	return nil
 }
 
 // UsesRegionConditions 返回防护规则是否使用了地区条件。
@@ -177,6 +242,9 @@ func (config *Config) normalizeAndValidate() error {
 	if config.ProtectionRules == nil {
 		config.ProtectionRules = make([]ProtectionRule, 0)
 	}
+	if err := NormalizeAndValidateAdminLoginProtection(&config.AdminLoginProtection); err != nil {
+		return fmt.Errorf("admin_login_protection 无效: %w", err)
+	}
 
 	protectionRules, err := normalizeAndValidateProtectionRules(config.ProtectionRules)
 	if err != nil {
@@ -187,29 +255,11 @@ func (config *Config) normalizeAndValidate() error {
 	for _, rule := range protectionRules {
 		protectionIDs[rule.ID] = rule
 	}
-	config.AdminPasswordHash = strings.TrimSpace(config.AdminPasswordHash)
-	if config.AdminPasswordHash != "" && !IsValidAdminPasswordHash(config.AdminPasswordHash) {
+	config.AdminPasswordHash = ResolveAdminPasswordHash(config.AdminPasswordHash)
+	if !IsValidAdminPasswordHash(config.AdminPasswordHash) {
 		return errors.New("admin_password_hash 无效")
 	}
-	seenAdminProtectionIDs := make(map[int]struct{}, len(config.AdminProtectionRuleIDs))
-	for _, protectionID := range config.AdminProtectionRuleIDs {
-		if protectionID < BuiltinBlacklistRuleID {
-			return fmt.Errorf("admin_protection_rule_ids 包含无效 ID %d", protectionID)
-		}
-		if _, duplicate := seenAdminProtectionIDs[protectionID]; duplicate {
-			return fmt.Errorf("admin_protection_rule_ids 不能重复引用防护规则 %d", protectionID)
-		}
-		seenAdminProtectionIDs[protectionID] = struct{}{}
-		if protectionID != BuiltinBlacklistRuleID {
-			protectionRule, exists := protectionIDs[protectionID]
-			if !exists {
-				return fmt.Errorf("admin_protection_rule_ids 引用了不存在的防护规则 %d", protectionID)
-			}
-			if ProtectionRuleHasAuth(protectionRule) {
-				return fmt.Errorf("admin_protection_rule_ids 不能引用认证规则 %d", protectionID)
-			}
-		}
-	}
+	config.AdminProtectionRuleIDs = nil
 
 	seenRuleIDs := make(map[int]struct{}, len(config.Rules))
 	maxRuleID := 0

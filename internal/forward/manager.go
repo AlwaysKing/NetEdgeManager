@@ -44,7 +44,6 @@ type Manager struct {
 	nextRuleID        int
 	logs              *LogCenter
 	limiter           *attemptLimiter
-	managementLimiter *attemptLimiter
 	blacklist         *dynamicBlacklistStore
 	reverseLimitersMu sync.Mutex
 	reverseLimiters   map[string]*attemptLimiter
@@ -77,21 +76,20 @@ func NewManager(logger *slog.Logger) *Manager {
 	}
 	logs, _ := newLogCenter(logger, newRecordStore(maxForwardRecords))
 	return &Manager{
-		logger:            logger,
-		dialer:            &net.Dialer{Timeout: dialTimeout},
-		rules:             make(map[int]*managedRule),
-		logs:              logs,
-		limiter:           newAttemptLimiter(),
-		managementLimiter: newAttemptLimiter(),
-		blacklist:         newDynamicBlacklistStore(),
-		reverseLimiters:   make(map[string]*attemptLimiter),
-		udpIdleTimeout:    defaultUDPSessionIdleTimeout,
-		maxUDPSessions:    defaultMaxUDPSessionsPerRule,
+		logger:          logger,
+		dialer:          &net.Dialer{Timeout: dialTimeout},
+		rules:           make(map[int]*managedRule),
+		logs:            logs,
+		limiter:         newAttemptLimiter(),
+		blacklist:       newDynamicBlacklistStore(),
+		reverseLimiters: make(map[string]*attemptLimiter),
+		udpIdleTimeout:  defaultUDPSessionIdleTimeout,
+		maxUDPSessions:  defaultMaxUDPSessionsPerRule,
 	}
 }
 
-// SetRecordDatabase 使用共享数据库持久化转发记录，必须在 Start 之前调用。
-func (manager *Manager) SetRecordDatabase(database *Database) error {
+// SetRecordDatabase 使用独立数据库持久化转发记录，必须在 Start 之前调用。
+func (manager *Manager) SetRecordDatabase(database *RecordDatabase) error {
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
 	if manager.closed {
@@ -506,7 +504,6 @@ func (manager *Manager) SetProtectionRules(rules []ProtectionRule) ([]Protection
 	manager.protectionRules = normalized
 	manager.protection.Store(protection)
 	manager.limiter.reset()
-	manager.managementLimiter.reset()
 	manager.resetReverseProxyLimiters()
 	result := make([]ProtectionRule, len(normalized))
 	copy(result, normalized)
@@ -571,6 +568,30 @@ func (manager *Manager) AddManualBlacklistEntry(clientIP string, durationSeconds
 	return record.snapshot(now), true
 }
 
+// AddAutomaticBlacklistEntry 将来源 IP 加入指定防护规则的动态黑名单。
+func (manager *Manager) AddAutomaticBlacklistEntry(
+	ruleID int,
+	ruleName string,
+	clientIP string,
+	durationSeconds int,
+	now time.Time,
+) bool {
+	if ruleID <= 0 || clientIP == "" {
+		return false
+	}
+	_, added := manager.blacklist.add(ruleID, ruleName, clientIP, durationSeconds, now)
+	return added
+}
+
+// RuleBlacklistActive 判断来源 IP 是否仍在指定防护规则的动态黑名单中。
+func (manager *Manager) RuleBlacklistActive(ruleID int, clientIP string, now time.Time) bool {
+	if ruleID <= 0 || clientIP == "" {
+		return false
+	}
+	_, active := manager.blacklist.active(ruleID, clientIP, now)
+	return active
+}
+
 // RemoveBlacklistEntry 手动解除一条黑名单。
 func (manager *Manager) RemoveBlacklistEntry(ruleID int, clientIP string) bool {
 	return manager.blacklist.remove(ruleID, clientIP)
@@ -627,13 +648,17 @@ func (manager *Manager) ValidateReverseProxyProtectionRuleIDs(ids []int) error {
 }
 
 // AuthorizeReverseProxy 按 HTTP 请求来源和反向代理规则独立限频检查防护规则，并返回触发认证的防护规则。
-func (manager *Manager) AuthorizeReverseProxy(ids []int, clientIP net.IP, scope string) (bool, bool, int, string, string) {
+func (manager *Manager) AuthorizeReverseProxy(
+	ids []int,
+	clientIP net.IP,
+	scope string,
+) (bool, bool, int, string, ProtectionAuthConfig, string) {
 	if len(ids) == 0 {
-		return true, false, 0, "", ""
+		return true, false, 0, "", ProtectionAuthConfig{}, ""
 	}
 	compiled := manager.protection.Load()
 	if compiled == nil {
-		return true, false, 0, "", ""
+		return true, false, 0, "", ProtectionAuthConfig{}, ""
 	}
 	limiter := manager.reverseProxyLimiter(scope)
 	return compiled.evaluateDetailed(
@@ -668,25 +693,6 @@ func (manager *Manager) resetReverseProxyLimiters() {
 	manager.reverseLimitersMu.Lock()
 	manager.reverseLimiters = make(map[string]*attemptLimiter)
 	manager.reverseLimitersMu.Unlock()
-}
-
-// AuthorizeManagement 按管理界面引用的防护规则检查来源地址。
-func (manager *Manager) AuthorizeManagement(protectionRuleIDs []int, address net.Addr) (bool, string) {
-	allowed, _, reason := manager.protection.Load().evaluate(
-		protectionRuleIDs,
-		addressIP(address),
-		manager.geoLocator(),
-		manager.blacklist,
-		manager.managementLimiter,
-		time.Now(),
-		false,
-	)
-	return allowed, reason
-}
-
-// ResetManagementLimiter 清空管理界面防护规则的频率计数。
-func (manager *Manager) ResetManagementLimiter() {
-	manager.managementLimiter.reset()
 }
 
 // Close 停止全部规则并关闭所有活动连接。

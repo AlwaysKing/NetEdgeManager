@@ -12,7 +12,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"strconv"
 	"sync"
 	"time"
 
@@ -231,19 +230,10 @@ func requestClientIP(request *http.Request) string {
 	return request.RemoteAddr
 }
 
-func requestRemoteAddr(request *http.Request) net.Addr {
-	host, portText, err := net.SplitHostPort(request.RemoteAddr)
-	if err != nil {
-		return &net.TCPAddr{IP: net.ParseIP(request.RemoteAddr)}
-	}
-	port, _ := strconv.Atoi(portText)
-	return &net.TCPAddr{IP: net.ParseIP(host), Port: port}
-}
-
 func (server *Server) requiresManagementSession() bool {
 	server.configMu.RLock()
 	defer server.configMu.RUnlock()
-	return server.adminPasswordHash != "" || len(server.adminProtectionRuleIDs) > 0
+	return server.adminPasswordHash != ""
 }
 
 func (server *Server) currentSessionToken(request *http.Request) (string, bool) {
@@ -322,19 +312,6 @@ func (server *Server) handleSession(writer http.ResponseWriter, request *http.Re
 		writeJSON(writer, http.StatusOK, sessionResponse{Authenticated: false, PasswordEnabled: true})
 		return
 	}
-
-	protectionRuleIDs := server.managementProtectionRuleIDs()
-	if len(protectionRuleIDs) > 0 {
-		allowed, reason := server.manager.AuthorizeManagement(protectionRuleIDs, requestRemoteAddr(request))
-		if !allowed {
-			writeError(writer, http.StatusForbidden, reason)
-			return
-		}
-		if _, err := server.createManagementSession(writer, request); err != nil {
-			writeError(writer, http.StatusInternalServerError, err.Error())
-			return
-		}
-	}
 	writeJSON(writer, http.StatusOK, sessionResponse{Authenticated: true, PasswordEnabled: false})
 }
 
@@ -347,6 +324,12 @@ func (server *Server) handleLogin(writer http.ResponseWriter, request *http.Requ
 	passwordHash := server.configuredAdminPasswordHash()
 	if passwordHash == "" {
 		writeError(writer, http.StatusBadRequest, "当前未设置访问密码")
+		return
+	}
+	clientIP := requestClientIP(request)
+	loginProtection := server.configuredAdminLoginProtection()
+	if server.loginGuard.blocked(clientIP, loginProtection) {
+		writeError(writer, http.StatusUnauthorized, "访问密码不正确")
 		return
 	}
 
@@ -366,18 +349,27 @@ func (server *Server) handleLogin(writer http.ResponseWriter, request *http.Requ
 		return
 	}
 
-	protectionRuleIDs := server.managementProtectionRuleIDs()
-	if len(protectionRuleIDs) > 0 {
-		allowed, reason := server.manager.AuthorizeManagement(protectionRuleIDs, requestRemoteAddr(request))
-		if !allowed {
-			writeError(writer, http.StatusForbidden, reason)
-			return
-		}
+	server.loginMu.Lock()
+	passwordHash = server.configuredAdminPasswordHash()
+	if passwordHash == "" {
+		server.loginMu.Unlock()
+		writeError(writer, http.StatusBadRequest, "当前未设置访问密码")
+		return
 	}
-	if !forward.VerifyAdminPassword(payload.Password, passwordHash) {
+	loginProtection = server.configuredAdminLoginProtection()
+	if server.loginGuard.blocked(clientIP, loginProtection) {
+		server.loginMu.Unlock()
 		writeError(writer, http.StatusUnauthorized, "访问密码不正确")
 		return
 	}
+	if !forward.VerifyAdminPassword(payload.Password, passwordHash) {
+		server.loginGuard.recordFailure(clientIP, loginProtection)
+		server.loginMu.Unlock()
+		writeError(writer, http.StatusUnauthorized, "访问密码不正确")
+		return
+	}
+	server.loginGuard.resetFailures(clientIP)
+	server.loginMu.Unlock()
 
 	if _, err := server.createManagementSession(writer, request); err != nil {
 		writeError(writer, http.StatusInternalServerError, err.Error())

@@ -10,9 +10,9 @@ import (
 )
 
 func TestLogCenterFlushesActiveRecordsInBackground(t *testing.T) {
-	database, err := OpenDatabase(filepath.Join(t.TempDir(), "config.db"))
+	database, err := OpenRecordDatabase(filepath.Join(t.TempDir(), "records.db"))
 	if err != nil {
-		t.Fatalf("OpenDatabase() error = %v", err)
+		t.Fatalf("OpenRecordDatabase() error = %v", err)
 	}
 	defer database.Close()
 	center, err := newLogCenter(slog.New(slog.NewTextHandler(io.Discard, nil)), newDatabaseRecordStore(database))

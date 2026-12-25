@@ -596,11 +596,11 @@ func TestManagerCreatesAndUpdatesActiveRecord(t *testing.T) {
 func TestManagerPersistsRecordsAcrossRestart(t *testing.T) {
 	target := startHalfCloseServer(t)
 	ports := reservePorts(t, 2)
-	databasePath := filepath.Join(t.TempDir(), "config.db")
+	databasePath := filepath.Join(t.TempDir(), "records.db")
 
-	database, err := OpenDatabase(databasePath)
+	database, err := OpenRecordDatabase(databasePath)
 	if err != nil {
-		t.Fatalf("OpenDatabase() error = %v", err)
+		t.Fatalf("OpenRecordDatabase() error = %v", err)
 	}
 	manager := NewManager(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err := manager.SetRecordDatabase(database); err != nil {
@@ -618,9 +618,9 @@ func TestManagerPersistsRecordsAcrossRestart(t *testing.T) {
 		t.Fatalf("database.Close() error = %v", err)
 	}
 
-	reopenedDatabase, err := OpenDatabase(databasePath)
+	reopenedDatabase, err := OpenRecordDatabase(databasePath)
 	if err != nil {
-		t.Fatalf("重启后 OpenDatabase() error = %v", err)
+		t.Fatalf("重启后 OpenRecordDatabase() error = %v", err)
 	}
 	defer reopenedDatabase.Close()
 	reopened := NewManager(slog.New(slog.NewTextHandler(io.Discard, nil)))

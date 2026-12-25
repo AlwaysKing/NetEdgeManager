@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"golang.org/x/net/idna"
+
+	"netedgemanager/internal/forward"
 )
 
 const (
@@ -26,14 +28,44 @@ const (
 	proxyFlushInterval  = 100 * time.Millisecond
 	dialTimeout         = 10 * time.Second
 	tlsHandshakeTimeout = 10 * time.Second
+
+	upstreamMaxIdleConns        = 4096
+	upstreamMaxIdleConnsPerHost = 4096
+	proxyCopyBufferSize         = 32 * 1024
 )
+
+type upstreamProxyBufferPool struct {
+	pool sync.Pool
+}
+
+func newUpstreamProxyBufferPool() *upstreamProxyBufferPool {
+	return &upstreamProxyBufferPool{pool: sync.Pool{New: func() any { return make([]byte, proxyCopyBufferSize) }}}
+}
+
+func (pool *upstreamProxyBufferPool) Get() []byte {
+	buffer, ok := pool.pool.Get().([]byte)
+	if !ok || cap(buffer) < proxyCopyBufferSize {
+		return make([]byte, proxyCopyBufferSize)
+	}
+	return buffer[:proxyCopyBufferSize]
+}
+
+func (pool *upstreamProxyBufferPool) Put(buffer []byte) {
+	if cap(buffer) < proxyCopyBufferSize {
+		return
+	}
+	pool.pool.Put(buffer[:proxyCopyBufferSize])
+}
+
+var upstreamProxyBuffers = newUpstreamProxyBufferPool()
 
 // Manager 管理反向代理站点、子域名规则、监听端口和运行状态。
 type Manager struct {
-	database  *sql.DB
-	logger    *slog.Logger
-	portOwner func(int) string
-	transport *http.Transport
+	database       *sql.DB
+	logger         *slog.Logger
+	portOwner      func(int) string
+	transport      *http.Transport
+	transportHTTP2 *http.Transport
 
 	mu                 sync.RWMutex
 	sites              []Site
@@ -109,26 +141,35 @@ func NewManager(database *sql.DB, logger *slog.Logger, portOwner func(int) strin
 	}
 
 	return &Manager{
-		database:  database,
-		logger:    logger,
-		portOwner: portOwner,
-		transport: &http.Transport{
-			Proxy:                 http.ProxyFromEnvironment,
-			DialContext:           (&net.Dialer{Timeout: dialTimeout, KeepAlive: 30 * time.Second}).DialContext,
-			ForceAttemptHTTP2:     true,
-			MaxIdleConns:          100,
-			MaxIdleConnsPerHost:   100,
-			IdleConnTimeout:       90 * time.Second,
-			TLSHandshakeTimeout:   tlsHandshakeTimeout,
-			ExpectContinueTimeout: time.Second,
-		},
-		sites:      sites,
-		rules:      ruleMap,
-		runtimes:   make(map[int]*siteRuntime),
-		ports:      make(map[int]*portRuntime),
-		nextSiteID: nextSiteID,
-		nextRuleID: nextRuleID,
+		database:       database,
+		logger:         logger,
+		portOwner:      portOwner,
+		transport:      newUpstreamTransport(false),
+		transportHTTP2: newUpstreamTransport(true),
+		sites:          sites,
+		rules:          ruleMap,
+		runtimes:       make(map[int]*siteRuntime),
+		ports:          make(map[int]*portRuntime),
+		nextSiteID:     nextSiteID,
+		nextRuleID:     nextRuleID,
 	}, nil
+}
+
+func newUpstreamTransport(enableHTTP2 bool) *http.Transport {
+	transport := &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		DialContext:           (&net.Dialer{Timeout: dialTimeout, KeepAlive: 30 * time.Second}).DialContext,
+		ForceAttemptHTTP2:     enableHTTP2,
+		MaxIdleConns:          upstreamMaxIdleConns,
+		MaxIdleConnsPerHost:   upstreamMaxIdleConnsPerHost,
+		IdleConnTimeout:       90 * time.Second,
+		TLSHandshakeTimeout:   tlsHandshakeTimeout,
+		ExpectContinueTimeout: time.Second,
+	}
+	if !enableHTTP2 {
+		transport.TLSNextProto = make(map[string]func(string, *tls.Conn) http.RoundTripper)
+	}
+	return transport
 }
 
 // Start 启动所有启用的反向代理站点。
@@ -267,7 +308,12 @@ func (manager *Manager) Close(ctx context.Context) error {
 			errs = append(errs, fmt.Errorf("停止反向代理共享端口 %d 失败: %w", runtime.port, err))
 		}
 	}
-	manager.transport.CloseIdleConnections()
+	if manager.transport != nil {
+		manager.transport.CloseIdleConnections()
+	}
+	if manager.transportHTTP2 != nil {
+		manager.transportHTTP2.CloseIdleConnections()
+	}
 	return errors.Join(errs...)
 }
 
@@ -582,6 +628,7 @@ func (manager *Manager) CreateRule(siteID int, input RuleInput) (RuleView, error
 		RewriteHost:        input.RewriteHost,
 		XForwarded:         cloneOptionalBool(input.XForwarded),
 		InsecureSkipVerify: input.InsecureSkipVerify,
+		UpstreamHTTP2:      input.UpstreamHTTP2,
 		DNSSync:            input.DNSSync,
 		ProtectionRuleIDs:  append([]int(nil), input.ProtectionRuleIDs...),
 	}
@@ -1041,17 +1088,24 @@ func (manager *Manager) authorizeRequest(
 	protectionIDs []int,
 	remoteAddress string,
 	scope string,
-) (allowed bool, requiresAuth bool, authRuleID int, authRuleName string, reason string) {
+) (
+	allowed bool,
+	requiresAuth bool,
+	authRuleID int,
+	authRuleName string,
+	authConfig forward.ProtectionAuthConfig,
+	reason string,
+) {
 	if len(protectionIDs) == 0 || manager.protectionProvider == nil {
-		return true, false, 0, "", ""
+		return true, false, 0, "", forward.ProtectionAuthConfig{}, ""
 	}
-	allowed, requiresAuth, authRuleID, authRuleName, reason = manager.protectionProvider.AuthorizeReverseProxy(
+	allowed, requiresAuth, authRuleID, authRuleName, authConfig, reason = manager.protectionProvider.AuthorizeReverseProxy(
 		protectionIDs,
 		remoteClientIP(remoteAddress),
 		scope,
 	)
 	if allowed {
-		return true, requiresAuth, authRuleID, authRuleName, ""
+		return true, requiresAuth, authRuleID, authRuleName, authConfig, ""
 	}
 	manager.logger.Warn(
 		"反向代理请求被防护规则拦截",
@@ -1059,7 +1113,7 @@ func (manager *Manager) authorizeRequest(
 		"client", remoteAddress,
 		"reason", reason,
 	)
-	return false, false, 0, "", reason
+	return false, false, 0, "", forward.ProtectionAuthConfig{}, reason
 }
 
 func (manager *Manager) newReverseProxy(site Site, rule ProxyRule) (*httputil.ReverseProxy, error) {
@@ -1068,6 +1122,7 @@ func (manager *Manager) newReverseProxy(site Site, rule ProxyRule) (*httputil.Re
 		return nil, fmt.Errorf("解析上游地址失败: %w", err)
 	}
 	proxy := httputil.NewSingleHostReverseProxy(target)
+	proxy.BufferPool = upstreamProxyBuffers
 	director := proxy.Director
 	proxy.Director = func(request *http.Request) {
 		inboundHost := request.Host
@@ -1091,9 +1146,13 @@ func (manager *Manager) newReverseProxy(site Site, rule ProxyRule) (*httputil.Re
 			request.Header["X-Forwarded-For"] = nil
 		}
 	}
-	proxy.Transport = manager.transport
+	baseTransport := manager.transport
+	if rule.UpstreamHTTP2 {
+		baseTransport = manager.transportHTTP2
+	}
+	proxy.Transport = baseTransport
 	if rule.InsecureSkipVerify {
-		base := manager.transport
+		base := baseTransport
 		if base == nil {
 			if defaultTransport, ok := http.DefaultTransport.(*http.Transport); ok {
 				base = defaultTransport
@@ -1227,6 +1286,9 @@ func applyRulePatch(rule *ProxyRule, patch RulePatch) {
 	}
 	if patch.InsecureSkipVerify != nil {
 		rule.InsecureSkipVerify = *patch.InsecureSkipVerify
+	}
+	if patch.UpstreamHTTP2 != nil {
+		rule.UpstreamHTTP2 = *patch.UpstreamHTTP2
 	}
 	if patch.DNSSync != nil {
 		rule.DNSSync = *patch.DNSSync

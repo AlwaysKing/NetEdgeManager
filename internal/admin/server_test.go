@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/cookiejar"
+	"net/http/httptest"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -335,7 +336,7 @@ func TestServerSettingsAndAdminPortPersistence(t *testing.T) {
 	if settings.AdminPort != adminPort || settings.ActiveAdminPort != adminPort {
 		t.Fatalf("初始配置端口 = %#v", settings)
 	}
-	if len(settings.AdminProtectionRuleIDs) != 0 || settings.PasswordEnabled {
+	if settings.PasswordEnabled {
 		t.Fatalf("初始管理安全配置 = %#v", settings)
 	}
 	if settings.ConfigPath != absoluteConfigPath || settings.GeoIPPath != filepath.Join(filepath.Dir(absoluteConfigPath), "geoip.mmdb") {
@@ -626,23 +627,23 @@ func TestServerManagementPasswordSession(t *testing.T) {
 		"clear_admin_password": true,
 	})
 	clearResponse.Body.Close()
-	if clearResponse.StatusCode != http.StatusOK {
-		t.Fatalf("清除密码状态 = %d", clearResponse.StatusCode)
+	if clearResponse.StatusCode != http.StatusBadRequest {
+		t.Fatalf("清除密码状态 = %d, want %d", clearResponse.StatusCode, http.StatusBadRequest)
 	}
 	saved, err = database.LoadConfig()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if saved.AdminPasswordHash != "" {
-		t.Fatalf("清除密码后仍保留哈希: %q", saved.AdminPasswordHash)
+	if !forward.VerifyAdminPassword("new-secret-456", saved.AdminPasswordHash) {
+		t.Fatalf("拒绝清除密码后原密码失效: %q", saved.AdminPasswordHash)
 	}
 	afterClear, err := freshClient.Get(baseURL + "/api/rules")
 	if err != nil {
 		t.Fatal(err)
 	}
 	afterClear.Body.Close()
-	if afterClear.StatusCode != http.StatusOK {
-		t.Fatalf("清除密码后访问规则状态 = %d", afterClear.StatusCode)
+	if afterClear.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("拒绝清除密码后未登录访问状态 = %d, want %d", afterClear.StatusCode, http.StatusUnauthorized)
 	}
 }
 
@@ -749,129 +750,24 @@ func TestServerPersistentLoginAcrossRestartAndToggle(t *testing.T) {
 	stopServer(server, manager)
 }
 
-func TestServerManagementProtectionRules(t *testing.T) {
-	ports := reservePorts(t, 1)
-	adminPort := ports[0]
-	configPath := filepath.Join(t.TempDir(), "config.db")
-	database := openTestDatabase(t, configPath)
-	initialConfig := forward.Config{AdminPort: adminPort, Rules: []forward.Rule{}}
-	if err := database.SaveConfig(initialConfig); err != nil {
+func TestServerRejectsRemovedAdminProtectionSettings(t *testing.T) {
+	database := openTestDatabase(t, filepath.Join(t.TempDir(), "config.db"))
+	config := forward.Config{AdminPort: 9090, Rules: []forward.Rule{}}
+	if err := database.SaveConfig(config); err != nil {
 		t.Fatal(err)
 	}
-
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	manager := forward.NewManager(logger)
-	if err := manager.Start(initialConfig); err != nil {
-		t.Fatal(err)
-	}
-	server := NewServer(manager, database, initialConfig, logger)
-	if err := server.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		_ = server.Close(ctx)
-		_ = manager.Close()
-	})
-
-	baseURL := "http://" + net.JoinHostPort("127.0.0.1", strconv.Itoa(adminPort))
-	jar, err := cookiejar.New(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	client := &http.Client{Timeout: 5 * time.Second, Jar: jar}
-
-	createProtectionResponse := doJSONRequest(t, client, http.MethodPost, baseURL+"/api/protection-rules", map[string]any{
-		"name":       "deny-admin",
-		"conditions": []map[string]any{{"type": "all"}},
-		"on_match":   map[string]any{"behavior": "deny"},
-		"on_miss":    map[string]any{"behavior": "pass"},
-	})
-	var protectionRule forward.ProtectionRule
-	if err := json.NewDecoder(createProtectionResponse.Body).Decode(&protectionRule); err != nil {
-		createProtectionResponse.Body.Close()
-		t.Fatal(err)
-	}
-	createProtectionResponse.Body.Close()
-	if createProtectionResponse.StatusCode != http.StatusCreated {
-		t.Fatalf("新增防护规则状态 = %d", createProtectionResponse.StatusCode)
-	}
-
-	settingsURL := baseURL + "/api/settings"
-	invalidResponse := doJSONRequest(t, client, http.MethodPatch, settingsURL, map[string]any{
-		"admin_protection_rule_ids": []int{9999},
-	})
-	invalidResponse.Body.Close()
-	if invalidResponse.StatusCode != http.StatusBadRequest {
-		t.Fatalf("无效管理防护规则状态 = %d", invalidResponse.StatusCode)
-	}
-
-	updateResponse := doJSONRequest(t, client, http.MethodPatch, settingsURL, map[string]any{
-		"admin_protection_rule_ids": []int{protectionRule.ID},
-	})
-	var updated settingsResponse
-	if err := json.NewDecoder(updateResponse.Body).Decode(&updated); err != nil {
-		updateResponse.Body.Close()
-		t.Fatal(err)
-	}
-	updateResponse.Body.Close()
-	if updateResponse.StatusCode != http.StatusOK ||
-		len(updated.AdminProtectionRuleIDs) != 1 ||
-		updated.AdminProtectionRuleIDs[0] != protectionRule.ID {
-		t.Fatalf("保存管理防护规则响应 = %d %#v", updateResponse.StatusCode, updated)
-	}
-	saved, err := database.LoadConfig()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(saved.AdminProtectionRuleIDs) != 1 || saved.AdminProtectionRuleIDs[0] != protectionRule.ID {
-		t.Fatalf("持久化管理防护规则 = %#v", saved.AdminProtectionRuleIDs)
-	}
-
-	freshClient := &http.Client{Timeout: 5 * time.Second}
-	deniedSession, err := freshClient.Get(baseURL + "/api/session")
-	if err != nil {
-		t.Fatal(err)
-	}
-	deniedBody, err := io.ReadAll(deniedSession.Body)
-	deniedSession.Body.Close()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if deniedSession.StatusCode != http.StatusForbidden || !bytes.Contains(deniedBody, []byte("deny-admin")) {
-		t.Fatalf("管理防护拒绝状态 = %d, body = %q", deniedSession.StatusCode, deniedBody)
-	}
-
-	unauthenticatedRules, err := freshClient.Get(baseURL + "/api/rules")
-	if err != nil {
-		t.Fatal(err)
-	}
-	unauthenticatedRules.Body.Close()
-	if unauthenticatedRules.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("无管理会话访问规则状态 = %d, want %d", unauthenticatedRules.StatusCode, http.StatusUnauthorized)
-	}
-
-	deleteReferenced := doJSONRequest(t, client, http.MethodDelete, baseURL+"/api/protection-rules/"+strconv.Itoa(protectionRule.ID), nil)
-	deleteReferenced.Body.Close()
-	if deleteReferenced.StatusCode != http.StatusConflict {
-		t.Fatalf("删除管理界面引用的防护规则状态 = %d, want %d", deleteReferenced.StatusCode, http.StatusConflict)
-	}
-
-	clearResponse := doJSONRequest(t, client, http.MethodPatch, settingsURL, map[string]any{
-		"admin_protection_rule_ids": []int{},
-	})
-	clearResponse.Body.Close()
-	if clearResponse.StatusCode != http.StatusOK {
-		t.Fatalf("清除管理防护规则状态 = %d", clearResponse.StatusCode)
-	}
-	allowedSession, err := freshClient.Get(baseURL + "/api/session")
-	if err != nil {
-		t.Fatal(err)
-	}
-	allowedSession.Body.Close()
-	if allowedSession.StatusCode != http.StatusOK {
-		t.Fatalf("清除管理防护后会话状态 = %d", allowedSession.StatusCode)
+	server := NewServer(
+		forward.NewManager(nil),
+		database,
+		config,
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+	)
+	body := strings.NewReader(`{"admin_protection_rule_ids":[0]}`)
+	request := httptest.NewRequest(http.MethodPatch, "/api/settings", body)
+	recorder := httptest.NewRecorder()
+	server.updateSettings(recorder, request)
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("已移除的管理防护配置状态 = %d body=%q", recorder.Code, recorder.Body.String())
 	}
 }
 

@@ -834,6 +834,15 @@ func TestServerGeoIPUpdateEndpoint(t *testing.T) {
 	}
 }
 
+func TestServerUsesDataDirectoryForGeoIP(t *testing.T) {
+	dataDir := filepath.Join(t.TempDir(), "data")
+	server := NewServer(nil, nil, forward.Config{}, nil)
+	server.SetDataDirectory(dataDir)
+	if got, want := server.geoIPPath(), filepath.Join(dataDir, "geoip.mmdb"); got != want {
+		t.Fatalf("geoIPPath() = %q, want %q", got, want)
+	}
+}
+
 func TestServerStartsGeoIPBackgroundSync(t *testing.T) {
 	configPath := filepath.Join(t.TempDir(), "config.db")
 	database := openTestDatabase(t, configPath)

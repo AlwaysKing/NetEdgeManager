@@ -1,0 +1,16 @@
+.git
+.github
+.vscode
+.DS_Store
+acme
+certs
+certificates.json
+config.db*
+config.json*
+dist/*
+!dist/netedgemanager_linux_amd64
+geoip.mmdb*
+netedgemanager
+nettransfer
+output
+records.db*

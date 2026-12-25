@@ -83,6 +83,7 @@ type Server struct {
 	ddnsManager          ddnsManager
 	accessAuthManager    *authgate.Manager
 	configPath           string
+	dataDir              string
 	adminPort            int
 	activePort           int
 	adminPasswordHash    string
@@ -136,6 +137,11 @@ func NewServer(manager *forward.Manager, database *forward.Database, config forw
 		return geoip.UpdateDatabase(ctx, server.logger, path, nil)
 	}
 	return server
+}
+
+// SetDataDirectory 设置数据目录，用于定位 GeoIP 等运行数据文件。
+func (server *Server) SetDataDirectory(directory string) {
+	server.dataDir = strings.TrimSpace(directory)
 }
 
 // SetCertificateManager 设置证书管理服务。
@@ -350,6 +356,9 @@ func (server *Server) absoluteConfigPath() string {
 }
 
 func (server *Server) geoIPPath() string {
+	if server.dataDir != "" {
+		return filepath.Join(server.dataDir, "geoip.mmdb")
+	}
 	return filepath.Join(filepath.Dir(server.absoluteConfigPath()), "geoip.mmdb")
 }
 

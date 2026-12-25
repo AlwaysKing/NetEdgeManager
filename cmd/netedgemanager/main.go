@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -21,14 +22,76 @@ import (
 	"netedgemanager/internal/reverseproxy"
 )
 
-const shutdownTimeout = 5 * time.Second
+const (
+	shutdownTimeout        = 5 * time.Second
+	configDatabaseFilename = "config.db"
+	legacyConfigFilename   = "config.json"
+	recordDatabaseFilename = "records.db"
+	geoIPDatabaseFilename  = "geoip.mmdb"
+)
+
+type runtimePaths struct {
+	dataDirectory  string
+	configDatabase string
+	legacyConfig   string
+	recordDatabase string
+	geoIPDatabase  string
+}
+
+func resolveRuntimePaths(dataInput, executablePath string) (runtimePaths, error) {
+	dataInput = strings.TrimSpace(dataInput)
+	var dataDirectory string
+	if dataInput != "" {
+		absolute, err := filepath.Abs(dataInput)
+		if err != nil {
+			return runtimePaths{}, fmt.Errorf("解析数据目录 %q 失败: %w", dataInput, err)
+		}
+		dataDirectory = filepath.Clean(absolute)
+	} else {
+		executablePath = strings.TrimSpace(executablePath)
+		if executablePath == "" {
+			return runtimePaths{}, errors.New("无法确定可执行文件所在目录")
+		}
+		if resolved, err := filepath.EvalSymlinks(executablePath); err == nil {
+			executablePath = resolved
+		}
+		absolute, err := filepath.Abs(filepath.Dir(executablePath))
+		if err != nil {
+			return runtimePaths{}, fmt.Errorf("解析可执行文件所在目录失败: %w", err)
+		}
+		dataDirectory = filepath.Clean(absolute)
+	}
+	return runtimePaths{
+		dataDirectory:  dataDirectory,
+		configDatabase: filepath.Join(dataDirectory, configDatabaseFilename),
+		legacyConfig:   filepath.Join(dataDirectory, legacyConfigFilename),
+		recordDatabase: filepath.Join(dataDirectory, recordDatabaseFilename),
+		geoIPDatabase:  filepath.Join(dataDirectory, geoIPDatabaseFilename),
+	}, nil
+}
 
 func main() {
-	configPath := flag.String("config", "config.db", "SQLite 配置数据库路径（兼容旧版 config.json 路径）")
+	dataPath := flag.String("data", "", "数据目录路径；未指定时使用可执行文件所在目录")
 	flag.Parse()
 
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	databasePath, legacyConfigPath := forward.ResolveConfigPaths(*configPath)
+	executablePath := ""
+	if strings.TrimSpace(*dataPath) == "" {
+		var err error
+		executablePath, err = os.Executable()
+		if err != nil {
+			logger.Error("获取可执行文件路径失败", "error", err)
+			os.Exit(1)
+		}
+	}
+	paths, err := resolveRuntimePaths(*dataPath, executablePath)
+	if err != nil {
+		logger.Error("解析数据目录失败", "error", err)
+		os.Exit(1)
+	}
+	logger.Info("数据目录已确定", "data_dir", paths.dataDirectory)
+	databasePath := paths.configDatabase
+	legacyConfigPath := paths.legacyConfig
 	database, err := forward.OpenDatabase(databasePath)
 	if err != nil {
 		logger.Error("打开配置数据库失败", "database", databasePath, "error", err)
@@ -47,7 +110,7 @@ func main() {
 		logger.Info("未找到配置，已在数据库中创建默认配置", "database", databasePath, "admin_port", config.AdminPort)
 	}
 
-	recordDatabasePath := forward.RecordDatabasePath(databasePath)
+	recordDatabasePath := paths.recordDatabase
 	recordDatabase, err := forward.OpenRecordDatabase(recordDatabasePath)
 	if err != nil {
 		logger.Error("打开转发记录数据库失败", "database", recordDatabasePath, "error", err)
@@ -55,7 +118,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	geoPath := filepath.Join(filepath.Dir(databasePath), "geoip.mmdb")
+	geoPath := paths.geoIPDatabase
 	manager := forward.NewManager(logger)
 	if err := manager.SetRecordDatabase(recordDatabase); err != nil {
 		logger.Error("启用转发记录数据库失败", "database", recordDatabasePath, "error", err)
@@ -84,6 +147,7 @@ func main() {
 		os.Exit(1)
 	}
 	adminServer := admin.NewServer(manager, database, config, logger)
+	adminServer.SetDataDirectory(paths.dataDirectory)
 	accessAuthManager, err := authgate.NewManager(database.SQLDB(), logger)
 	if err != nil {
 		logger.Error("启动认证管理失败", "error", err)
@@ -126,7 +190,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	certificateManager, err := certmanager.NewManager(database.SQLDB(), filepath.Dir(databasePath), logger, func(port int) string {
+	certificateManager, err := certmanager.NewManager(database.SQLDB(), paths.dataDirectory, logger, func(port int) string {
 		if port == adminServer.ConfiguredAdminPort() {
 			return fmt.Sprintf("管理端口 %d", port)
 		}

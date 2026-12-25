@@ -64,6 +64,24 @@ go build -o netedgemanager ./cmd/netedgemanager
 
 启动后，在浏览器中访问 `http://<运行设备 IP>:<管理端口>`，默认管理端口为 `9090`。
 
+默认情况下，配置数据库、转发记录、证书和 GeoIP 数据保存在可执行文件所在目录。可以通过 `-data` 指定统一的数据目录，便于 Docker 挂载持久化卷：
+
+```bash
+./netedgemanager -data /data
+```
+
+该目录用于保存 `config.db`、`records.db`、`geoip.mmdb` 和 `certs`。如需迁移旧版配置，可将 `config.json` 放入该目录，程序首次启动时会自动迁移。
+
+发布镜像会推送到 GitHub Container Registry，容器已固定使用 `-data /data`，只需挂载 `/data`：
+
+```bash
+docker run -d \
+  --name netedgemanager \
+  -p 9090:9090 \
+  -v netedgemanager-data:/data \
+  ghcr.io/alwaysking/netedgemanager:latest
+```
+
 1. 管理界面始终需要访问密码；未配置时会自动使用默认密码 `abcd.1234`，登录后请在左侧「配置」中立即修改并开启登录保护。
 2. 所有配置修改即时生效并自动保存，重启后依然保留。
 3. 若修改了管理端口，重启程序后使用新端口访问。

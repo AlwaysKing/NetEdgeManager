@@ -719,7 +719,10 @@
     }
 
     .table-wrap {
+      width: 100%;
+      max-width: 100%;
       overflow-x: auto;
+      overscroll-behavior-x: contain;
     }
 
     table {
@@ -729,7 +732,7 @@
 
     .records-table {
       width: 100%;
-      min-width: 0;
+      min-width: 1430px;
       table-layout: fixed;
     }
 
@@ -3117,6 +3120,7 @@
       .records-table {
         display: block;
         width: 100%;
+        min-width: 0;
         table-layout: auto;
       }
 
@@ -3165,15 +3169,15 @@
       }
 
       .records-table td:nth-child(1)::before { content: "时间"; }
-      .records-table td:nth-child(2)::before { content: "类型"; }
-      .records-table td:nth-child(3)::before { content: "协议"; }
-      .records-table td:nth-child(4)::before { content: "规则"; }
-      .records-table td:nth-child(5)::before { content: "本地端口"; }
-      .records-table td:nth-child(6)::before { content: "远端地址"; }
-      .records-table td:nth-child(7)::before { content: "目标地址"; }
-      .records-table td:nth-child(8)::before { content: "流量"; }
-      .records-table td:nth-child(9)::before { content: "时长"; }
-      .records-table td:nth-child(10)::before { content: "状态"; }
+      .records-table td:nth-child(2)::before { content: "状态"; }
+      .records-table td:nth-child(3)::before { content: "类型"; }
+      .records-table td:nth-child(4)::before { content: "协议"; }
+      .records-table td:nth-child(5)::before { content: "规则"; }
+      .records-table td:nth-child(6)::before { content: "本地端口"; }
+      .records-table td:nth-child(7)::before { content: "远端地址"; }
+      .records-table td:nth-child(8)::before { content: "目标地址"; }
+      .records-table td:nth-child(9)::before { content: "流量"; }
+      .records-table td:nth-child(10)::before { content: "时长"; }
 
       .records-table td.empty {
         display: block;
@@ -3551,20 +3555,21 @@
             <div class="table-wrap">
               <table class="records-table">
                 <colgroup>
-                  <col style="width: 16%">
-                  <col style="width: 8%">
-                  <col style="width: 6%">
-                  <col style="width: 10%">
-                  <col style="width: 6%">
-                  <col style="width: 17%">
-                  <col style="width: 14%">
-                  <col style="width: 10%">
-                  <col style="width: 5%">
-                  <col style="width: 8%">
+                  <col style="width: 160px">
+                  <col style="width: 80px">
+                  <col style="width: 85px">
+                  <col style="width: 65px">
+                  <col style="width: 190px">
+                  <col style="width: 85px">
+                  <col style="width: 265px">
+                  <col style="width: 280px">
+                  <col style="width: 135px">
+                  <col style="width: 85px">
                 </colgroup>
                 <thead>
                   <tr>
                     <th>时间</th>
+                    <th>状态</th>
                     <th>类型</th>
                     <th>协议</th>
                     <th>规则</th>
@@ -3573,7 +3578,6 @@
                     <th>目标地址</th>
                     <th>流量</th>
                     <th>时长</th>
-                    <th>状态</th>
                   </tr>
                 </thead>
                 <tbody id="record-list"></tbody>
@@ -8877,8 +8881,22 @@
         protocolCell.append(protocolBadge);
         const localPortCell = createCell(record.local_port);
         localPortCell.className = "record-port-cell";
+        const resultCell = document.createElement("td");
+        const meta = RESULT_META[record.result] || { label: record.result || "未知", className: "closed" };
+        const badge = document.createElement("span");
+        badge.className = `result-badge ${meta.className}`;
+        badge.textContent = meta.label;
+        if (record.detail) {
+          badge.classList.add("has-tooltip");
+          badge.tabIndex = 0;
+          badge.setAttribute("aria-label", `${meta.label}：${record.detail}`);
+          badge.setAttribute("aria-describedby", "protection-tooltip");
+          attachRecordDetailTooltip(badge, recordDetailTitle(record.result), record.detail);
+        }
+        resultCell.append(badge);
         row.append(
           createCell(formatTime(record.started_at)),
+          resultCell,
           kindCell,
           protocolCell,
           createCell(record.rule_name),
@@ -8897,21 +8915,6 @@
         traffic.append(uploaded, downloaded);
         trafficCell.append(traffic);
         row.append(trafficCell, createCell(formatDuration(record.duration_ms)));
-
-        const resultCell = document.createElement("td");
-        const meta = RESULT_META[record.result] || { label: record.result || "未知", className: "closed" };
-        const badge = document.createElement("span");
-        badge.className = `result-badge ${meta.className}`;
-        badge.textContent = meta.label;
-        if (record.detail) {
-          badge.classList.add("has-tooltip");
-          badge.tabIndex = 0;
-          badge.setAttribute("aria-label", `${meta.label}：${record.detail}`);
-          badge.setAttribute("aria-describedby", "protection-tooltip");
-          attachRecordDetailTooltip(badge, recordDetailTitle(record.result), record.detail);
-        }
-        resultCell.append(badge);
-        row.append(resultCell);
         recordList.append(row);
       }
     }

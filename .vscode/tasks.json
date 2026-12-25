@@ -4,7 +4,7 @@
     {
       "label": "网络边界管理: 启动",
       "type": "shell",
-      "command": "go run ./cmd/netedgemanager -config config.json",
+      "command": "go run ./cmd/netedgemanager -data .",
       "options": {
         "cwd": "${workspaceFolder}"
       },

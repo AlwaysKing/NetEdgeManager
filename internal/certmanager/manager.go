@@ -26,6 +26,7 @@ import (
 
 	"github.com/go-acme/lego/v4/certcrypto"
 	legocertificate "github.com/go-acme/lego/v4/certificate"
+	"github.com/go-acme/lego/v4/challenge/dns01"
 	"github.com/go-acme/lego/v4/challenge/http01"
 	"github.com/go-acme/lego/v4/challenge/tlsalpn01"
 	"github.com/go-acme/lego/v4/lego"
@@ -55,6 +56,7 @@ type Manager struct {
 	autoManage        bool
 	defaultEmail      string
 	issueSem          chan struct{}
+	dnsIssueSem       chan struct{}
 	dnsProviderSource DNSProviderSource
 
 	ctx       context.Context
@@ -157,6 +159,7 @@ func newManager(database *sql.DB, configDir string, logger *slog.Logger, portOwn
 		autoManage:        autoManage,
 		defaultEmail:      defaultEmail,
 		issueSem:          make(chan struct{}, maxConcurrentIssues),
+		dnsIssueSem:       make(chan struct{}, 1),
 		dnsProviderSource: firstDNSProviderSource(dnsSources),
 		certificates:      certificates,
 		storageDirNames:   make(map[int]string),
@@ -664,7 +667,7 @@ func (manager *Manager) startIssue(id int) error {
 	}
 	ctx, cancel := context.WithTimeout(manager.ctx, issueTimeout)
 	manager.issueCancels[id] = cancel
-	manager.runtime[id] = runtimeStatus{Status: StatusIssuing, UpdatedAt: time.Now()}
+	manager.runtime[id] = runtimeStatus{Status: StatusIssuing, Message: certificateIssueProgress(certificateIssueStepInitialize, "等待签发任务"), UpdatedAt: time.Now()}
 	manager.wg.Add(1)
 	manager.mu.Unlock()
 
@@ -715,6 +718,7 @@ func (manager *Manager) issueCertificate(ctx context.Context, certificate Certif
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	manager.setRuntimeProgress(certificate.ID, certificateIssueProgress(certificateIssueStepInitialize, "初始化 ACME 账户"))
 	caURL := lego.LEDirectoryProduction
 	if certificate.Environment == EnvironmentStaging {
 		caURL = lego.LEDirectoryStaging
@@ -724,16 +728,28 @@ func (manager *Manager) issueCertificate(ctx context.Context, certificate Certif
 		return err
 	}
 
+	manager.setRuntimeProgress(certificate.ID, certificateIssueProgress(certificateIssueStepPrepare, "准备校验方式"))
 	switch method {
 	case ChallengeHTTP01:
-		if err := client.Challenge.SetHTTP01Provider(http01.NewProviderServer("", "80")); err != nil {
+		provider := manager.progressChallengeProvider(certificate.ID, http01.NewProviderServer("", "80"), "启动 HTTP 校验服务", "等待域名验证")
+		if err := client.Challenge.SetHTTP01Provider(provider); err != nil {
 			return err
 		}
 	case ChallengeTLSALPN01:
-		if err := client.Challenge.SetTLSALPN01Provider(tlsalpn01.NewProviderServer("", "443")); err != nil {
+		provider := manager.progressChallengeProvider(certificate.ID, tlsalpn01.NewProviderServer("", "443"), "启动 TLS-ALPN 校验服务", "等待域名验证")
+		if err := client.Challenge.SetTLSALPN01Provider(provider); err != nil {
 			return err
 		}
 	case ChallengeDNS01:
+		manager.setRuntimeProgress(certificate.ID, certificateIssueProgress(certificateIssueStepPrepare, "等待 DNS 校验任务"))
+		select {
+		case manager.dnsIssueSem <- struct{}{}:
+			defer func() { <-manager.dnsIssueSem }()
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		manager.setRuntimeProgress(certificate.ID, certificateIssueProgress(certificateIssueStepPrepare, "配置 DNS 校验"))
+		dns01.ClearFqdnCache()
 		providerType := certificate.DNSProvider
 		providerConfig := certificate.DNSConfig
 		if certificate.DDNSProviderID > 0 {
@@ -756,6 +772,17 @@ func (manager *Manager) issueCertificate(ctx context.Context, certificate Certif
 		if err != nil {
 			return err
 		}
+		if providerType == DNSProviderHuaweiCloud {
+			manager.setRuntimeProgress(certificate.ID, certificateIssueProgress(certificateIssueStepPrepare, "清理旧 TXT 记录"))
+			removed, err := clearHuaweiCloudDNS01Records(ctx, providerConfig, certificate.Domains)
+			if err != nil {
+				return fmt.Errorf("清理华为云 DNS-01 残留记录失败: %w", err)
+			}
+			if removed > 0 {
+				manager.logger.Info("已清理华为云 DNS-01 残留记录", "certificate_id", certificate.ID, "records", removed)
+			}
+		}
+		provider = manager.progressChallengeProvider(certificate.ID, provider, "添加 TXT 记录", "等待 DNS 生效并验证")
 		if err := client.Challenge.SetDNS01Provider(provider); err != nil {
 			return err
 		}
@@ -763,6 +790,7 @@ func (manager *Manager) issueCertificate(ctx context.Context, certificate Certif
 		return validationError("不支持的证书校验方式")
 	}
 
+	manager.setRuntimeProgress(certificate.ID, certificateIssueProgress(certificateIssueStepPrepare, "提交 ACME 订单"))
 	resource, err := client.Certificate.Obtain(legocertificate.ObtainRequest{
 		Domains: certificate.Domains,
 		Bundle:  true,
@@ -770,6 +798,7 @@ func (manager *Manager) issueCertificate(ctx context.Context, certificate Certif
 	if err != nil {
 		return err
 	}
+	manager.setRuntimeProgress(certificate.ID, certificateIssueProgress(certificateIssueStepSave, "校验证书并保存"))
 	tlsCertificate, err := tls.X509KeyPair(resource.Certificate, resource.PrivateKey)
 	if err != nil {
 		return fmt.Errorf("校验证书和私钥匹配失败: %w", err)
@@ -1280,6 +1309,7 @@ func buildCertificateView(certificate Certificate, info certificateInfo, state r
 	switch state.Status {
 	case StatusIssuing:
 		view.Status = StatusIssuing
+		view.StatusMessage = state.Message
 		return view
 	case StatusError:
 		view.Status = StatusError

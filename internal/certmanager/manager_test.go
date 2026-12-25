@@ -1089,3 +1089,239 @@ func TestCertificateMissingDDNSProviderStopsRenewal(t *testing.T) {
 		t.Fatalf("runtime after checkRenewals() = %#v", state)
 	}
 }
+
+type fakeHuaweiCloudChallengeAPI struct {
+	zoneIDs    map[string]string
+	recordSets map[string][]huaweiCloudRecordSet
+	deleted    []string
+	deleteErr  error
+}
+
+func (api *fakeHuaweiCloudChallengeAPI) findZoneID(zoneName string) (string, error) {
+	id, exists := api.zoneIDs[normalizeDomainName(zoneName)]
+	if !exists {
+		return "", errors.New("zone not found")
+	}
+	return id, nil
+}
+
+func (api *fakeHuaweiCloudChallengeAPI) listChallengeTXTRecords(zoneID, fqdn string) ([]huaweiCloudRecordSet, error) {
+	records := api.recordSets[huaweiCloudTestRecordKey(zoneID, fqdn)]
+	return append([]huaweiCloudRecordSet(nil), records...), nil
+}
+
+func (api *fakeHuaweiCloudChallengeAPI) deleteRecordSet(zoneID, recordID string) error {
+	if api.deleteErr != nil {
+		return api.deleteErr
+	}
+	api.deleted = append(api.deleted, zoneID+"/"+recordID)
+	for key, records := range api.recordSets {
+		if !strings.HasPrefix(key, zoneID+"|") {
+			continue
+		}
+		filtered := records[:0]
+		for _, record := range records {
+			if record.id != recordID {
+				filtered = append(filtered, record)
+			}
+		}
+		api.recordSets[key] = filtered
+	}
+	return nil
+}
+
+func huaweiCloudTestRecordKey(zoneID, fqdn string) string {
+	return zoneID + "|" + normalizeDomainName(fqdn)
+}
+
+func TestUniqueHuaweiCloudChallengeFQDNs(t *testing.T) {
+	got := uniqueHuaweiCloudChallengeFQDNs(
+		[]string{"alwaysking.cn", "*.alwaysking.cn", "www.example.com"},
+		func(domain string) string {
+			if strings.HasPrefix(domain, "*.") {
+				t.Fatalf("通配符未转换为基准域名: %q", domain)
+			}
+			if strings.HasSuffix(domain, "alwaysking.cn") {
+				return "_ACME-CHALLENGE.alwaysking.cn."
+			}
+			return "_acme-challenge.www.example.com."
+		},
+	)
+	if len(got) != 2 || got[0] != "_acme-challenge.alwaysking.cn." || got[1] != "_acme-challenge.www.example.com." {
+		t.Fatalf("uniqueHuaweiCloudChallengeFQDNs() = %#v", got)
+	}
+}
+
+func TestCleanupHuaweiCloudChallengeRecords(t *testing.T) {
+	fqdn := "_acme-challenge.alwaysking.cn."
+	zoneID := "zone-1"
+	recordKey := huaweiCloudTestRecordKey(zoneID, fqdn)
+	api := &fakeHuaweiCloudChallengeAPI{
+		zoneIDs: map[string]string{"alwaysking.cn": zoneID},
+		recordSets: map[string][]huaweiCloudRecordSet{
+			recordKey: {
+				{id: "record-1"},
+			},
+		},
+	}
+	var lookedUp []string
+	removed, err := cleanupHuaweiCloudChallengeRecords(
+		context.Background(),
+		api,
+		[]string{fqdn},
+		func(value string) (string, error) {
+			lookedUp = append(lookedUp, value)
+			return "alwaysking.cn.", nil
+		},
+		time.Second,
+		time.Millisecond,
+	)
+	if err != nil {
+		t.Fatalf("cleanupHuaweiCloudChallengeRecords() error = %v", err)
+	}
+	if removed != 1 || len(lookedUp) != 1 || lookedUp[0] != fqdn {
+		t.Fatalf("cleanup result removed=%d lookedUp=%#v", removed, lookedUp)
+	}
+	if len(api.deleted) != 1 || api.deleted[0] != zoneID+"/record-1" {
+		t.Fatalf("deleted = %#v", api.deleted)
+	}
+	if len(api.recordSets[recordKey]) != 0 {
+		t.Fatalf("remaining records = %#v", api.recordSets[recordKey])
+	}
+}
+
+func TestCleanupHuaweiCloudChallengeRecordsPropagatesDeleteError(t *testing.T) {
+	fqdn := "_acme-challenge.alwaysking.cn."
+	zoneID := "zone-1"
+	recordKey := huaweiCloudTestRecordKey(zoneID, fqdn)
+	api := &fakeHuaweiCloudChallengeAPI{
+		zoneIDs: map[string]string{"alwaysking.cn": zoneID},
+		recordSets: map[string][]huaweiCloudRecordSet{
+			recordKey: {
+				{id: "record-1"},
+			},
+		},
+		deleteErr: errors.New("delete failed"),
+	}
+	_, err := cleanupHuaweiCloudChallengeRecords(
+		context.Background(),
+		api,
+		[]string{fqdn},
+		func(string) (string, error) {
+			return "alwaysking.cn.", nil
+		},
+		time.Second,
+		time.Millisecond,
+	)
+	if err == nil || !strings.Contains(err.Error(), "delete failed") {
+		t.Fatalf("cleanupHuaweiCloudChallengeRecords() error = %v", err)
+	}
+}
+
+type fakeProgressChallengeProvider struct {
+	presentCalls int
+	cleanUpCalls int
+	presentErr   error
+	cleanUpErr   error
+	timeout      time.Duration
+	interval     time.Duration
+}
+
+func (provider *fakeProgressChallengeProvider) Present(_, _, _ string) error {
+	provider.presentCalls++
+	return provider.presentErr
+}
+
+func (provider *fakeProgressChallengeProvider) CleanUp(_, _, _ string) error {
+	provider.cleanUpCalls++
+	return provider.cleanUpErr
+}
+
+func (provider *fakeProgressChallengeProvider) Timeout() (time.Duration, time.Duration) {
+	return provider.timeout, provider.interval
+}
+
+func TestProgressChallengeProvider(t *testing.T) {
+	inner := &fakeProgressChallengeProvider{timeout: 7 * time.Second, interval: 3 * time.Second}
+	started := 0
+	presented := 0
+	provider := &progressChallengeProvider{
+		provider: inner,
+		onPresent: func() {
+			started++
+		},
+		onPresentDone: func() {
+			presented++
+		},
+	}
+	if err := provider.Present("example.com", "token", "key"); err != nil {
+		t.Fatalf("Present() error = %v", err)
+	}
+	if started != 1 || presented != 1 || inner.presentCalls != 1 {
+		t.Fatalf("Present() callbacks started=%d presented=%d inner=%d", started, presented, inner.presentCalls)
+	}
+	timeout, interval := provider.Timeout()
+	if timeout != 7*time.Second || interval != 3*time.Second {
+		t.Fatalf("Timeout() = %v/%v", timeout, interval)
+	}
+	if err := provider.CleanUp("example.com", "token", "key"); err != nil {
+		t.Fatalf("CleanUp() error = %v", err)
+	}
+	if inner.cleanUpCalls != 1 {
+		t.Fatalf("CleanUp() calls = %d", inner.cleanUpCalls)
+	}
+
+	inner.presentErr = errors.New("present failed")
+	if err := provider.Present("example.com", "token", "key"); err == nil {
+		t.Fatal("Present() error = nil")
+	}
+	if started != 2 || presented != 1 || inner.presentCalls != 2 {
+		t.Fatalf("failed Present() callbacks started=%d presented=%d inner=%d", started, presented, inner.presentCalls)
+	}
+}
+
+func TestCertificateIssuingProgressView(t *testing.T) {
+	database := openTestDatabase(t)
+	manager, err := newManager(database, t.TempDir(), testLogger(), nil, false)
+	if err != nil {
+		t.Fatalf("newManager() error = %v", err)
+	}
+	t.Cleanup(func() {
+		if err := manager.Close(); err != nil {
+			t.Errorf("manager.Close() error = %v", err)
+		}
+	})
+	created, err := manager.Create(CertificateInput{
+		Domains:   []string{"example.com"},
+		Email:     "admin@example.com",
+		Challenge: ChallengeHTTP01,
+	})
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+
+	manager.mu.Lock()
+	manager.runtime[created.ID] = runtimeStatus{
+		Status:    StatusIssuing,
+		Message:   certificateIssueProgress(certificateIssueStepInitialize, "初始化 ACME 账户"),
+		UpdatedAt: time.Now(),
+	}
+	manager.mu.Unlock()
+	view := manager.viewForID(created.ID)
+	if view.Status != StatusIssuing || view.StatusMessage != "1/5 初始化 ACME 账户" {
+		t.Fatalf("viewForID() = %#v", view)
+	}
+
+	manager.setRuntimeProgress(created.ID, certificateIssueProgress(certificateIssueStepPresent, "添加 TXT 记录"))
+	view = manager.viewForID(created.ID)
+	if view.Status != StatusIssuing || view.StatusMessage != "3/5 添加 TXT 记录" {
+		t.Fatalf("viewForID() progress = %#v", view)
+	}
+
+	manager.setRuntimeError(created.ID, errors.New("签发失败"))
+	manager.setRuntimeProgress(created.ID, certificateIssueProgress(certificateIssueStepValidate, "等待域名验证"))
+	view = manager.viewForID(created.ID)
+	if view.Status != StatusError || view.StatusMessage != "签发失败" {
+		t.Fatalf("viewForID() after error = %#v", view)
+	}
+}

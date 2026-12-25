@@ -6990,7 +6990,13 @@
       return cell;
     }
 
+    function clearTooltipContext() {
+      delete protectionTooltip.dataset.context;
+      delete protectionTooltip.dataset.certificateId;
+    }
+
     function showProtectionTooltip(trigger, tooltipTitle, entries) {
+      clearTooltipContext();
       protectionTooltip.replaceChildren();
       const title = document.createElement("div");
       title.className = "ref-tooltip-title";
@@ -7044,6 +7050,7 @@
 
     function hideProtectionTooltip() {
       protectionTooltip.classList.remove("is-visible");
+      clearTooltipContext();
     }
 
     function recordDetailTitle(result) {
@@ -7064,6 +7071,7 @@
     }
 
     function showRecordDetailTooltip(trigger, titleText, detail) {
+      clearTooltipContext();
       protectionTooltip.replaceChildren();
       const title = document.createElement("div");
       title.className = "ref-tooltip-title";
@@ -7077,6 +7085,32 @@
 
     function attachRecordDetailTooltip(trigger, titleText, detail) {
       const show = () => showRecordDetailTooltip(trigger, titleText, detail);
+      trigger.addEventListener("mouseenter", show);
+      trigger.addEventListener("mouseleave", hideProtectionTooltip);
+      trigger.addEventListener("focus", show);
+      trigger.addEventListener("blur", hideProtectionTooltip);
+    }
+
+    function certificateStatusTooltipTitle(certificate) {
+      return certificate?.status === "issuing" ? "申请进度" : "失败原因";
+    }
+
+    function showCertificateStatusTooltip(trigger, certificate) {
+      if (!certificate?.status_message) {
+        return;
+      }
+      showRecordDetailTooltip(trigger, certificateStatusTooltipTitle(certificate), certificate.status_message);
+      protectionTooltip.dataset.context = "certificate-status";
+      protectionTooltip.dataset.certificateId = String(certificate.id);
+    }
+
+    function attachCertificateStatusTooltip(trigger, certificateId) {
+      const show = () => {
+        const certificate = currentCertificates.find((item) => String(item.id) === String(certificateId));
+        if (certificate) {
+          showCertificateStatusTooltip(trigger, certificate);
+        }
+      };
       trigger.addEventListener("mouseenter", show);
       trigger.addEventListener("mouseleave", hideProtectionTooltip);
       trigger.addEventListener("focus", show);
@@ -9266,12 +9300,13 @@
         const badge = document.createElement("span");
         badge.className = `result-badge ${statusMeta.className}`;
         badge.textContent = statusMeta.label;
+        badge.dataset.certificateStatusId = String(certificate.id);
         if (certificate.status_message) {
           badge.classList.add("has-tooltip");
           badge.tabIndex = 0;
           badge.setAttribute("aria-label", `${statusMeta.label}：${certificate.status_message}`);
           badge.setAttribute("aria-describedby", "protection-tooltip");
-          attachRecordDetailTooltip(badge, "失败原因", certificate.status_message);
+          attachCertificateStatusTooltip(badge, certificate.id);
         }
         statusCell.append(badge);
         row.append(statusCell);
@@ -9337,6 +9372,10 @@
           : (certificate.not_after ? "续签" : (certificate.status === "error" ? "重试" : "申请"));
         setButtonContent(issueButton, actionIcons.issue, issueText);
         issueButton.disabled = issuing;
+        issueButton.dataset.certificateIssueId = String(certificate.id);
+        if (issuing && certificate.status_message) {
+          issueButton.title = certificate.status_message;
+        }
         issueButton.addEventListener("click", async () => {
           issueButton.disabled = true;
           try {
@@ -9393,6 +9432,27 @@
       try {
         const data = await request("/api/certificates");
         currentCertificates = Array.isArray(data) ? data : [];
+        const activeCertificateTooltipId = protectionTooltip.classList.contains("is-visible") && protectionTooltip.dataset.context === "certificate-status"
+          ? protectionTooltip.dataset.certificateId || ""
+          : "";
+        if (activeCertificateTooltipId) {
+          const activeCertificate = currentCertificates.find((certificate) => String(certificate.id) === activeCertificateTooltipId);
+          const activeTrigger = certificateList.querySelector(`[data-certificate-status-id="${CSS.escape(activeCertificateTooltipId)}"]`);
+          if (activeCertificate?.status === "issuing" && activeCertificate.status_message && activeTrigger?.matches(":hover")) {
+            const statusMeta = CERTIFICATE_STATUS_META[activeCertificate.status] || { label: activeCertificate.status || "未知", className: "closed" };
+            activeTrigger.className = `result-badge ${statusMeta.className} has-tooltip`;
+            activeTrigger.tabIndex = 0;
+            activeTrigger.textContent = statusMeta.label;
+            activeTrigger.setAttribute("aria-label", `${statusMeta.label}：${activeCertificate.status_message}`);
+            showCertificateStatusTooltip(activeTrigger, activeCertificate);
+            const issueButton = activeTrigger.closest("tr")?.querySelector(`[data-certificate-issue-id="${CSS.escape(activeCertificateTooltipId)}"]`);
+            if (issueButton) {
+              issueButton.title = activeCertificate.status_message;
+            }
+            return;
+          }
+          hideProtectionTooltip();
+        }
         renderCertificates(currentCertificates);
       } catch (error) {
         if (activeView === "certificates") {

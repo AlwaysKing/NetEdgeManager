@@ -51,22 +51,10 @@ func (server *Server) handleStatsRules(writer http.ResponseWriter, request *http
 	if !server.requireStatsService(writer) {
 		return
 	}
-	kind := strings.TrimSpace(request.URL.Query().Get("kind"))
-	if kind == "" {
-		kind = forward.RecordKindForward
-	}
-	if kind != forward.RecordKindForward && kind != forward.RecordKindReverseProxy {
-		writeError(writer, http.StatusBadRequest, "统计类型无效")
+	kind, siteID, err := parseStatsKindAndSite(request)
+	if err != nil {
+		writeError(writer, http.StatusBadRequest, err.Error())
 		return
-	}
-	siteID := 0
-	if raw := strings.TrimSpace(request.URL.Query().Get("site_id")); raw != "" {
-		parsed, err := strconv.Atoi(raw)
-		if err != nil || parsed < 0 {
-			writeError(writer, http.StatusBadRequest, "站点 ID 无效")
-			return
-		}
-		siteID = parsed
 	}
 	from, to, err := parseStatsTimeRange(request, 24*time.Hour)
 	if err != nil {
@@ -113,22 +101,10 @@ func (server *Server) handleStatsRecent30s(writer http.ResponseWriter, request *
 	if !server.requireStatsService(writer) {
 		return
 	}
-	kind := strings.TrimSpace(request.URL.Query().Get("kind"))
-	if kind == "" {
-		kind = forward.RecordKindForward
-	}
-	if kind != forward.RecordKindForward && kind != forward.RecordKindReverseProxy {
-		writeError(writer, http.StatusBadRequest, "统计类型无效")
+	kind, siteID, err := parseStatsKindAndSite(request)
+	if err != nil {
+		writeError(writer, http.StatusBadRequest, err.Error())
 		return
-	}
-	siteID := 0
-	if raw := strings.TrimSpace(request.URL.Query().Get("site_id")); raw != "" {
-		parsed, err := strconv.Atoi(raw)
-		if err != nil || parsed < 0 {
-			writeError(writer, http.StatusBadRequest, "站点 ID 无效")
-			return
-		}
-		siteID = parsed
 	}
 	recent, err := server.statsService.Recent30s(kind, siteID, time.Now())
 	if err != nil {
@@ -136,6 +112,29 @@ func (server *Server) handleStatsRecent30s(writer http.ResponseWriter, request *
 		return
 	}
 	writeJSON(writer, http.StatusOK, recent)
+}
+
+func (server *Server) handleStatsRecentActivity(writer http.ResponseWriter, request *http.Request) {
+	writer.Header().Set("Cache-Control", "no-store")
+	if request.Method != http.MethodGet {
+		writer.Header().Set("Allow", http.MethodGet)
+		writeError(writer, http.StatusMethodNotAllowed, "不支持的请求方法")
+		return
+	}
+	if !server.requireStatsService(writer) {
+		return
+	}
+	kind, siteID, err := parseStatsKindAndSite(request)
+	if err != nil {
+		writeError(writer, http.StatusBadRequest, err.Error())
+		return
+	}
+	activity, err := server.statsService.RecentActivity(kind, siteID, time.Now())
+	if err != nil {
+		writeError(writer, http.StatusInternalServerError, fmt.Sprintf("读取近期访问量失败: %v", err))
+		return
+	}
+	writeJSON(writer, http.StatusOK, activity)
 }
 
 func (server *Server) handleStatsRule(writer http.ResponseWriter, request *http.Request) {
@@ -165,6 +164,25 @@ func (server *Server) handleStatsRule(writer http.ResponseWriter, request *http.
 		return
 	}
 	writeJSON(writer, http.StatusOK, detail)
+}
+
+func parseStatsKindAndSite(request *http.Request) (string, int, error) {
+	kind := strings.TrimSpace(request.URL.Query().Get("kind"))
+	if kind == "" {
+		kind = forward.RecordKindForward
+	}
+	if kind != forward.RecordKindForward && kind != forward.RecordKindReverseProxy {
+		return "", 0, fmt.Errorf("统计类型无效")
+	}
+	siteID := 0
+	if raw := strings.TrimSpace(request.URL.Query().Get("site_id")); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed < 0 {
+			return "", 0, fmt.Errorf("站点 ID 无效")
+		}
+		siteID = parsed
+	}
+	return kind, siteID, nil
 }
 
 func parseStatsTimeRange(request *http.Request, fallback time.Duration) (time.Time, time.Time, error) {

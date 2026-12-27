@@ -236,6 +236,7 @@ func (server *Server) routes() http.Handler {
 	mux.HandleFunc("/api/stats/summary", server.handleStatsSummary)
 	mux.HandleFunc("/api/stats/rules", server.handleStatsRules)
 	mux.HandleFunc("/api/stats/recent30s", server.handleStatsRecent30s)
+	mux.HandleFunc("/api/stats/recent-activity", server.handleStatsRecentActivity)
 	mux.HandleFunc("/api/stats/rule", server.handleStatsRule)
 	mux.HandleFunc("/api/certificates/dns-providers", server.handleCertificateDNSProviders)
 	mux.HandleFunc("/api/certificate-email", server.handleCertificateEmail)

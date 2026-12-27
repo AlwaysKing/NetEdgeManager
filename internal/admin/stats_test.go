@@ -94,6 +94,13 @@ func TestStatsAPIEndpoints(t *testing.T) {
 	if recentRule.Visits != 1 || len(recentRule.TopIPs) != 1 || recentRule.TopIPs[0].IP != "203.0.113.8" {
 		t.Fatalf("近 30 秒响应 = %#v", recentRule)
 	}
+	var activity stats.RecentActivity
+	requestJSON("/api/stats/recent-activity?kind=reverse_proxy&site_id=2", &activity)
+	activityRule := activity.Rules["reverse_proxy:test-uid"]
+	if activityRule.Visits5m != 1 || activityRule.Visits1h != 1 ||
+		len(activityRule.TopIPs1h) != 1 || activityRule.TopIPs1h[0].IP != "203.0.113.8" {
+		t.Fatalf("近 5 分钟/近 1 小时响应 = %#v", activityRule)
+	}
 
 	var rules struct {
 		Rules      []stats.RuleAggregate `json:"rules"`

@@ -1168,12 +1168,10 @@
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      gap: 6px;
+      gap: 3px;
     }
 
     .actions button {
-      height: 32px;
-      padding: 0 11px;
       border-radius: 9px;
       font-size: 13px;
       font-weight: 600;
@@ -1256,8 +1254,8 @@
     }
 
     .actions button {
-      width: 32px;
-      height: 32px;
+      width: 30px;
+      height: 30px;
       padding: 0;
       color: #64748b;
       border-color: #e5ebf3;
@@ -2731,7 +2729,7 @@
     }
 
     .proxy-rules-table th:nth-child(6) {
-      width: 128px;
+      width: 80px;
     }
 
     .proxy-rules-table th:nth-child(7) {
@@ -2789,13 +2787,83 @@
       padding-left: 6px;
     }
 
-    .proxy-rules-table .actions {
-      gap: 3px;
+    .proxy-rules-table th:nth-child(6),
+    .proxy-rules-table td:nth-child(6) {
+      padding-right: 4px;
+      padding-left: 4px;
     }
 
-    .proxy-rules-table .actions button {
-      width: 30px;
-      height: 30px;
+    .proxy-rules-table td {
+      vertical-align: middle;
+    }
+
+    .rules-table td {
+      line-height: 24px;
+      vertical-align: top;
+    }
+
+    .rules-table .rule-mapping-line {
+      min-height: 24px;
+      align-items: center;
+      line-height: 24px;
+    }
+
+    .rules-table .protection-refs {
+      min-height: 24px;
+      align-items: center;
+    }
+
+    .rules-table .protection-refs .ref-chip,
+    .rules-table .protection-refs .ref-more {
+      height: 24px;
+      padding-block: 0;
+    }
+
+    .rules-table .status {
+      height: 24px;
+      padding-block: 0;
+      vertical-align: top;
+    }
+
+    .rules-table .actions {
+      margin-top: -3px;
+    }
+
+    .data-table td {
+      line-height: 24px;
+      vertical-align: top;
+    }
+
+    .data-table .actions {
+      margin-top: -3px;
+    }
+
+    .data-table .result-badge,
+    .data-table .behavior-badge,
+    .data-table .builtin-badge {
+      height: 24px;
+      padding-block: 0;
+      vertical-align: top;
+    }
+
+    .data-table .condition-chips,
+    .data-table .protection-refs,
+    .data-table .certificate-domain-list {
+      min-height: 24px;
+      align-items: center;
+    }
+
+    .data-table .condition-chip,
+    .data-table .protection-refs .ref-chip,
+    .data-table .protection-refs .ref-more,
+    .data-table .certificate-domain-list code {
+      height: 24px;
+      padding-block: 0;
+    }
+
+    .data-table .certificate-domain-list code {
+      display: inline-flex;
+      align-items: center;
     }
 
     .recent-stat-cell {
@@ -2826,6 +2894,36 @@
 
     .recent-stat-button.is-empty {
       color: var(--muted);
+    }
+
+    .recent-window-stat-button {
+      gap: 3px;
+      min-width: 0;
+      height: 20px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      box-shadow: none;
+      font-size: 12px;
+      line-height: 20px;
+      vertical-align: middle;
+    }
+
+    .recent-window-stat-button:hover,
+    .recent-window-stat-button:focus-visible {
+      border-color: transparent;
+      background: transparent;
+    }
+
+    .recent-window-number {
+      min-width: 0;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .recent-window-divider {
+      color: #cbd5e1;
     }
 
     .ddns-provider-list {
@@ -3186,7 +3284,8 @@
     .accessauth-method-badge {
       display: inline-flex;
       align-items: center;
-      padding: 3px 8px;
+      height: 24px;
+      padding: 0 8px;
       border-radius: 999px;
       color: #1d4ed8;
       background: #eff6ff;
@@ -4455,7 +4554,7 @@
               </div>
             </div>
             <div class="table-wrap">
-              <table>
+              <table class="rules-table">
                 <thead>
                   <tr>
                     <th>名称</th>
@@ -4604,7 +4703,7 @@
               </div>
             </div>
             <div class="table-wrap">
-              <table>
+              <table class="data-table">
                 <thead>
                   <tr>
                     <th>名称</th>
@@ -4674,7 +4773,7 @@
               </div>
             </div>
             <div class="table-wrap">
-              <table class="ddns-records-table">
+              <table class="ddns-records-table data-table">
                 <thead>
                   <tr>
                     <th>主机记录</th>
@@ -4713,7 +4812,7 @@
               </div>
             </div>
             <div class="table-wrap">
-              <table>
+              <table class="data-table">
                 <thead>
                   <tr>
                     <th>名称</th>
@@ -4777,7 +4876,7 @@
               </div>
             </div>
             <div class="table-wrap">
-              <table>
+              <table class="data-table">
                 <thead>
                   <tr>
                     <th>IP</th>
@@ -7703,6 +7802,24 @@
       return Math.max(0, number).toLocaleString("zh-CN");
     }
 
+    function formatCompactCount(value) {
+      let number = Math.max(0, Number(value) || 0);
+      const units = ["", "K", "M", "B", "T"];
+      let unitIndex = 0;
+      while (number >= 1000 && unitIndex < units.length - 1) {
+        number /= 1000;
+        unitIndex += 1;
+      }
+      let rounded = number < 10
+        ? Math.round(number * 10) / 10
+        : Math.round(number);
+      if (rounded >= 1000 && unitIndex < units.length - 1) {
+        rounded = Math.round((rounded / 1000) * 10) / 10;
+        unitIndex += 1;
+      }
+      return `${rounded}${units[unitIndex]}`;
+    }
+
     function formatStatsBytes(value) {
       let number = Math.max(0, Number(value) || 0);
       const units = ["B", "KB", "MB", "GB", "TB"];
@@ -7765,7 +7882,7 @@
       return `${date.getMonth() + 1}/${date.getDate()} ${pad(date.getHours())}:00`;
     }
 
-    function recentStatsForRule(kind, ruleKey, siteID) {
+    function recentActivityForRule(kind, ruleKey, siteID) {
       let data = null;
       if (kind === "forward") {
         data = recentStatsState.forward.data;
@@ -7775,41 +7892,50 @@
       return data?.rules?.[ruleKey] || null;
     }
 
-    function recentStatsBucketStart(kind, siteID) {
-      if (kind === "forward") {
-        return Number(recentStatsState.forward.data?.bucket_start) || 0;
-      }
-      if (Number(recentStatsState.reverse.siteID) === Number(siteID)) {
-        return Number(recentStatsState.reverse.data?.bucket_start) || 0;
-      }
-      return 0;
+    function updateRecentActivityButton(button, activity) {
+      const visits5m = Number(activity?.visits_5m) || 0;
+      const visits1h = Number(activity?.visits_1h) || 0;
+      const visits5mText = String(visits5m);
+      const visits1hText = String(visits1h);
+      button.querySelector('[data-recent-window="5m"]').textContent = formatCompactCount(visits5m);
+      button.querySelector('[data-recent-window="1h"]').textContent = formatCompactCount(visits1h);
+      button.classList.toggle("is-empty", visits5m === 0 && visits1h === 0);
+      button.setAttribute(
+        "aria-label",
+        `近 5 分钟 ${visits5mText} 次，近 1 小时 ${visits1hText} 次，点击查看规则详情`
+      );
     }
 
-    function showRecentStatTooltip(trigger, kind, ruleKey, siteID) {
-      const stat = recentStatsForRule(kind, ruleKey, siteID);
-      const bucketStart = recentStatsBucketStart(kind, siteID);
-      const periodText = bucketStart > 0
-        ? `${formatStatsClock(bucketStart).slice(0, 5)}–${formatStatsClock(bucketStart + 30).slice(0, 5)}`
-        : "当前 30 秒";
-      const visits = Number(stat?.visits) || 0;
-      const title = `近 30 秒（${periodText}）· ${formatStatsNumber(visits)} 次 · ${formatStatsBytes(statsTotalTraffic(stat))}`;
-      const entries = (Array.isArray(stat?.top_ips) ? stat.top_ips : []).slice(0, 3).map((item) => ({
+    function showRecentActivityTooltip(trigger, kind, ruleKey, siteID) {
+      const activity = recentActivityForRule(kind, ruleKey, siteID);
+      const visits5m = Number(activity?.visits_5m) || 0;
+      const visits1h = Number(activity?.visits_1h) || 0;
+      const traffic1h = (Number(activity?.upload_1h) || 0) + (Number(activity?.download_1h) || 0);
+      const title = `近 5 分钟 ${visits5m} 次 · 近 1 小时 ${visits1h} 次 · ${formatStatsBytes(traffic1h)}`;
+      const entries = (Array.isArray(activity?.top_ips_1h) ? activity.top_ips_1h : []).slice(0, 3).map((item) => ({
         name: item.ip || "未知 IP",
-        meta: `${formatStatsNumber(item.visits)}次 · ${formatStatsBytes(statsTotalTraffic(item))}`,
+        meta: `1小时内 ${Number(item.visits) || 0}次 · ${formatStatsBytes(statsTotalTraffic(item))}`,
       }));
       if (entries.length === 0) {
-        entries.push({ name: "暂无访问明细", meta: "" });
+        entries.push({ name: "暂无近 1 小时访问明细", meta: "" });
       }
       showProtectionTooltip(trigger, title, entries);
     }
 
-    function createRecentStatCell(kind, siteID, ruleKey) {
+    function createRecentWindowNumber(windowKey) {
+      const number = document.createElement("span");
+      number.className = "recent-window-number";
+      number.dataset.recentWindow = windowKey;
+      number.textContent = "0";
+      return number;
+    }
+
+    function createRecentActivityCell(kind, siteID, ruleKey) {
       const cell = document.createElement("td");
       cell.className = "recent-stat-cell";
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "recent-stat-button is-empty";
-      button.textContent = "0 次";
+      button.className = "recent-stat-button recent-window-stat-button is-empty";
       if (!ruleKey) {
         button.disabled = true;
         button.textContent = "—";
@@ -7821,52 +7947,49 @@
       if (siteID != null) {
         button.dataset.recentSiteId = String(siteID);
       }
-      button.addEventListener("mouseenter", () => showRecentStatTooltip(button, kind, ruleKey, siteID));
+      const divider = document.createElement("span");
+      divider.className = "recent-window-divider";
+      divider.textContent = "/";
+      button.append(
+        createRecentWindowNumber("5m"),
+        divider,
+        createRecentWindowNumber("1h")
+      );
+      button.addEventListener("mouseenter", () => showRecentActivityTooltip(button, kind, ruleKey, siteID));
       button.addEventListener("mouseleave", hideProtectionTooltip);
-      button.addEventListener("focus", () => showRecentStatTooltip(button, kind, ruleKey, siteID));
+      button.addEventListener("focus", () => showRecentActivityTooltip(button, kind, ruleKey, siteID));
       button.addEventListener("blur", hideProtectionTooltip);
       button.addEventListener("click", () => {
         hideProtectionTooltip();
         openStatsRuleDialog(ruleKey, "规则统计");
       });
-      const stat = recentStatsForRule(kind, ruleKey, siteID);
-      const visits = Number(stat?.visits) || 0;
-      button.textContent = `${formatStatsNumber(visits)} 次`;
-      button.classList.toggle("is-empty", visits === 0);
+      updateRecentActivityButton(button, recentActivityForRule(kind, ruleKey, siteID));
       cell.append(button);
       return cell;
     }
 
-    function updateRecentStatCells(kind, siteID) {
-      document.querySelectorAll(`[data-recent-kind="${kind}"]`).forEach((button) => {
+    function updateRecentActivityCells(kind, siteID) {
+      document.querySelectorAll(`.recent-window-stat-button[data-recent-kind="${kind}"]`).forEach((button) => {
         if (kind === "reverse_proxy" && Number(button.dataset.recentSiteId) !== Number(siteID)) {
           return;
         }
-        const stat = recentStatsForRule(kind, button.dataset.recentRuleKey, siteID);
-        const visits = Number(stat?.visits) || 0;
-        button.textContent = `${formatStatsNumber(visits)} 次`;
-        button.classList.toggle("is-empty", visits === 0);
+        updateRecentActivityButton(
+          button,
+          recentActivityForRule(kind, button.dataset.recentRuleKey, siteID)
+        );
       });
     }
 
-    async function refreshForwardRecent30s() {
+    async function refreshRecentActivity(kind, siteID = null) {
+      const siteQuery = siteID == null ? "" : `&site_id=${encodeURIComponent(siteID)}`;
       try {
-        const data = await request("/api/stats/recent30s?kind=forward");
-        recentStatsState.forward.data = data;
-        updateRecentStatCells("forward", null);
-      } catch (error) {
-        // 统计服务未启用时保持列表原有显示，不打断规则管理。
-      }
-    }
-
-    async function refreshReverseProxyRecent30s(siteID) {
-      if (!siteID) {
-        return;
-      }
-      try {
-        const data = await request(`/api/stats/recent30s?kind=reverse_proxy&site_id=${encodeURIComponent(siteID)}`);
-        recentStatsState.reverse = { siteID: Number(siteID), data };
-        updateRecentStatCells("reverse_proxy", siteID);
+        const data = await request(`/api/stats/recent-activity?kind=${encodeURIComponent(kind)}${siteQuery}`);
+        if (kind === "forward") {
+          recentStatsState.forward.data = data;
+        } else {
+          recentStatsState.reverse = { siteID: Number(siteID), data };
+        }
+        updateRecentActivityCells(kind, siteID);
       } catch (error) {
         // 统计服务暂不可用时保留列表。
       }
@@ -7874,9 +7997,9 @@
 
     function refreshVisibleRecentStats() {
       if (activeView === "rules") {
-        refreshForwardRecent30s();
+        refreshRecentActivity("forward");
       } else if (activeView === "reverseproxy" && selectedReverseProxyID) {
-        refreshReverseProxyRecent30s(selectedReverseProxyID);
+        refreshRecentActivity("reverse_proxy", selectedReverseProxyID);
       }
     }
 
@@ -10470,7 +10593,7 @@
         status.textContent = rule.disabled ? "已停用" : "已启用";
         statusCell.append(status);
         row.append(statusCell);
-        row.append(createRecentStatCell("forward", null, rule.uid ? `forward:${rule.uid}` : ""));
+        row.append(createRecentActivityCell("forward", null, rule.uid ? `forward:${rule.uid}` : ""));
 
         const actionCell = document.createElement("td");
         actionCell.className = "actions-cell";
@@ -10544,7 +10667,7 @@
         row.append(actionCell);
         ruleList.append(row);
       }
-      refreshForwardRecent30s();
+      refreshRecentActivity("forward");
     }
 
     async function loadRules() {
@@ -11295,7 +11418,7 @@
         const statusCell = document.createElement("td");
         renderReverseProxyStatusBadge(statusCell, rule, "规则异常原因");
         row.append(statusCell);
-        row.append(createRecentStatCell("reverse_proxy", site.id, rule.uid ? `reverse_proxy:${rule.uid}` : ""));
+        row.append(createRecentActivityCell("reverse_proxy", site.id, rule.uid ? `reverse_proxy:${rule.uid}` : ""));
 
         const actionCell = document.createElement("td");
         actionCell.className = "actions-cell";
@@ -11373,7 +11496,7 @@
         row.append(actionCell);
         reverseProxyRuleList.append(row);
       }
-      refreshReverseProxyRecent30s(site.id);
+      refreshRecentActivity("reverse_proxy", site.id);
     }
 
     async function loadReverseProxyCertificates() {

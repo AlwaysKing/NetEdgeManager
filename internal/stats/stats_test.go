@@ -49,6 +49,17 @@ func TestServiceAggregatesRecentAndRollsUpHourly(t *testing.T) {
 			LocalPort: 5432, Target: "127.0.0.1:5432", Client: "198.51.100.2:50001",
 			Result: forward.RecordResultBlocked, Detail: "黑名单命中",
 		},
+		{
+			ID: 6, StartedAt: time.Unix(base-120, 0).Local(), Kind: forward.RecordKindReverseProxy,
+			RuleKey: "reverse_proxy:one", RuleID: 1, RuleName: "站点 / api", SiteID: 1, SiteName: "站点",
+			Client: "203.0.113.3:43000", Upload: 200, Download: 300, StatusCode: 200,
+			Result: forward.RecordResultSuccess,
+		},
+		{
+			ID: 7, StartedAt: time.Unix(base-1800, 0).Local(), Kind: forward.RecordKindReverseProxy,
+			RuleKey: "reverse_proxy:one", RuleID: 1, RuleName: "站点 / api", SiteID: 1, SiteName: "站点",
+			Client: "203.0.113.4:44000", StatusCode: 502, Result: forward.RecordResultFailed,
+		},
 		// 同一反向代理记录重复投递时只能统计一次。
 		{
 			ID: 1, StartedAt: time.Unix(base+5, 0).Local(), Kind: forward.RecordKindReverseProxy,
@@ -83,6 +94,27 @@ func TestServiceAggregatesRecentAndRollsUpHourly(t *testing.T) {
 	}
 	if len(ruleRecent.TopIPs) != 2 || ruleRecent.TopIPs[0].IP != "203.0.113.1" {
 		t.Fatalf("Top IP 排序 = %#v", ruleRecent.TopIPs)
+	}
+	activity, err := service.RecentActivity(forward.RecordKindReverseProxy, 0, now)
+	if err != nil {
+		t.Fatalf("RecentActivity() error = %v", err)
+	}
+	ruleActivity := activity.Rules["reverse_proxy:one"]
+	if ruleActivity.Visits5m != 3 || ruleActivity.Visits1h != 4 ||
+		ruleActivity.Upload5m != 300 || ruleActivity.Download5m != 1200 ||
+		ruleActivity.Upload1h != 300 || ruleActivity.Download1h != 1200 {
+		t.Fatalf("近 5 分钟/近 1 小时统计 = %#v", ruleActivity)
+	}
+	if len(ruleActivity.TopIPs1h) != 3 || ruleActivity.TopIPs1h[0].IP != "203.0.113.1" {
+		t.Fatalf("近 1 小时 Top IP = %#v", ruleActivity.TopIPs1h)
+	}
+	forwardActivity, err := service.RecentActivity(forward.RecordKindForward, 0, now)
+	if err != nil {
+		t.Fatalf("流量转发 RecentActivity() error = %v", err)
+	}
+	forwardRuleActivity := forwardActivity.Rules["forward:two"]
+	if forwardRuleActivity.Visits5m != 2 || forwardRuleActivity.Visits1h != 2 {
+		t.Fatalf("流量转发近 5 分钟/近 1 小时统计 = %#v", forwardRuleActivity)
 	}
 
 	from := time.Unix(base-60, 0).Local()
@@ -142,7 +174,7 @@ func TestServiceAggregatesRecentAndRollsUpHourly(t *testing.T) {
 	if rolledDetail.Totals.Visits != 2 || rolledDetail.Totals.Blocked != 1 || rolledDetail.Totals.Upload != 100 {
 		t.Fatalf("rollup 后汇总 = %#v", rolledDetail.Totals)
 	}
-	if len(rolledDetail.Series) != 1 || rolledDetail.Totals.UV != 2 {
+	if len(rolledDetail.Series) != 1 || rolledDetail.Totals.UV != 4 {
 		t.Fatalf("rollup 后趋势 = %#v / UV=%d", rolledDetail.Series, rolledDetail.Totals.UV)
 	}
 }

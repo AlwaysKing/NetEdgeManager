@@ -126,6 +126,25 @@ type Recent30s struct {
 	Rules       map[string]RecentRuleStat `json:"rules"`
 }
 
+// RecentActivityRuleStat 描述规则近 5 分钟和近 1 小时的访问量。
+type RecentActivityRuleStat struct {
+	Visits5m   int64    `json:"visits_5m"`
+	Visits1h   int64    `json:"visits_1h"`
+	Upload5m   int64    `json:"upload_5m"`
+	Download5m int64    `json:"download_5m"`
+	Upload1h   int64    `json:"upload_1h"`
+	Download1h int64    `json:"download_1h"`
+	TopIPs1h   []IPStat `json:"top_ips_1h"`
+}
+
+// RecentActivity 描述近 5 分钟和近 1 小时的规则访问量。
+type RecentActivity struct {
+	From5m int64                             `json:"from_5m"`
+	From1h int64                             `json:"from_1h"`
+	To     int64                             `json:"to"`
+	Rules  map[string]RecentActivityRuleStat `json:"rules"`
+}
+
 type ruleMeta struct {
 	RuleKey  string
 	Kind     string
@@ -481,6 +500,105 @@ func (service *Service) Recent30s(kind string, siteID int, now time.Time) (Recen
 	}
 	if err := ipRows.Err(); err != nil {
 		return Recent30s{}, err
+	}
+	return result, nil
+}
+
+// RecentActivity 返回规则近 5 分钟和近 1 小时的访问量及近 1 小时 Top 3 客户端地址。
+func (service *Service) RecentActivity(kind string, siteID int, now time.Time) (RecentActivity, error) {
+	if service == nil || service.db == nil || service.db.sqlDB == nil {
+		return RecentActivity{}, errors.New("统计服务尚未初始化")
+	}
+	bucketEnd := alignUnix(now.Unix(), bucketSeconds30) + bucketSeconds30
+	from5m := bucketEnd - 10*bucketSeconds30
+	from1h := bucketEnd - 120*bucketSeconds30
+	result := RecentActivity{
+		From5m: from5m,
+		From1h: from1h,
+		To:     bucketEnd,
+		Rules:  make(map[string]RecentActivityRuleStat),
+	}
+
+	query := `
+		SELECT r.rule_key,
+			COALESCE(SUM(CASE WHEN r.bucket_start >= ? THEN r.visits ELSE 0 END), 0),
+			COALESCE(SUM(r.visits), 0),
+			COALESCE(SUM(CASE WHEN r.bucket_start >= ? THEN r.upload ELSE 0 END), 0),
+			COALESCE(SUM(r.upload), 0),
+			COALESCE(SUM(CASE WHEN r.bucket_start >= ? THEN r.download ELSE 0 END), 0),
+			COALESCE(SUM(r.download), 0)
+		FROM stat_rule_30s r JOIN stat_rule_meta m ON m.rule_key = r.rule_key
+		WHERE r.bucket_start >= ? AND r.bucket_start < ? AND m.kind = ?`
+	args := []any{from5m, from5m, from5m, from1h, bucketEnd, kind}
+	if siteID > 0 {
+		query += ` AND m.site_id = ?`
+		args = append(args, siteID)
+	}
+	query += ` GROUP BY r.rule_key ORDER BY r.rule_key ASC`
+	rows, err := service.db.sqlDB.Query(query, args...)
+	if err != nil {
+		return RecentActivity{}, fmt.Errorf("读取近 5 分钟和近 1 小时规则访问量失败: %w", err)
+	}
+	for rows.Next() {
+		var key string
+		var stat RecentActivityRuleStat
+		if err := rows.Scan(
+			&key,
+			&stat.Visits5m,
+			&stat.Visits1h,
+			&stat.Upload5m,
+			&stat.Upload1h,
+			&stat.Download5m,
+			&stat.Download1h,
+		); err != nil {
+			rows.Close()
+			return RecentActivity{}, fmt.Errorf("读取近 5 分钟和近 1 小时规则访问量失败: %w", err)
+		}
+		stat.TopIPs1h = []IPStat{}
+		result.Rules[key] = stat
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return RecentActivity{}, err
+	}
+	if err := rows.Close(); err != nil {
+		return RecentActivity{}, err
+	}
+
+	ipQuery := `
+		SELECT ip.rule_key, ip.client_ip,
+			SUM(ip.visits), SUM(ip.upload), SUM(ip.download)
+		FROM stat_ip_30s ip JOIN stat_rule_meta m ON m.rule_key = ip.rule_key
+		WHERE ip.bucket_start >= ? AND ip.bucket_start < ? AND m.kind = ?`
+	ipArgs := []any{from1h, bucketEnd, kind}
+	if siteID > 0 {
+		ipQuery += ` AND m.site_id = ?`
+		ipArgs = append(ipArgs, siteID)
+	}
+	ipQuery += `
+		GROUP BY ip.rule_key, ip.client_ip
+		ORDER BY ip.rule_key ASC, SUM(ip.visits) DESC,
+			SUM(ip.upload + ip.download) DESC, ip.client_ip ASC`
+	ipRows, err := service.db.sqlDB.Query(ipQuery, ipArgs...)
+	if err != nil {
+		return RecentActivity{}, fmt.Errorf("读取近 1 小时客户端访问量失败: %w", err)
+	}
+	defer ipRows.Close()
+	for ipRows.Next() {
+		var ruleKey string
+		var item IPStat
+		if err := ipRows.Scan(&ruleKey, &item.IP, &item.Visits, &item.Upload, &item.Download); err != nil {
+			return RecentActivity{}, fmt.Errorf("读取近 1 小时客户端访问量失败: %w", err)
+		}
+		stat, exists := result.Rules[ruleKey]
+		if !exists || len(stat.TopIPs1h) >= 3 {
+			continue
+		}
+		stat.TopIPs1h = append(stat.TopIPs1h, item)
+		result.Rules[ruleKey] = stat
+	}
+	if err := ipRows.Err(); err != nil {
+		return RecentActivity{}, err
 	}
 	return result, nil
 }

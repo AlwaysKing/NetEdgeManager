@@ -1,9 +1,12 @@
-name: Release
+name: Build and Release
 
 on:
   push:
+    branches:
+      - "**"
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -35,7 +38,11 @@ jobs:
         run: |
           set -euo pipefail
 
-          version="${GITHUB_REF_NAME//\//-}"
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            version="${GITHUB_REF_NAME//\//-}"
+          else
+            version="dev-${GITHUB_SHA::7}"
+          fi
           mkdir -p dist/windows
 
           GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
@@ -121,7 +128,9 @@ jobs:
           images: ${{ steps.image.outputs.name }}
           tags: |
             type=ref,event=tag
-            type=raw,value=latest
+            type=ref,event=branch
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
           labels: |
             org.opencontainers.image.title=NetEdgeManager
 
@@ -141,6 +150,7 @@ jobs:
     needs:
       - build
       - docker
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write

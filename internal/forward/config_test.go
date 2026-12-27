@@ -164,7 +164,7 @@ func TestAdminLoginRegionProtectionConfigNormalization(t *testing.T) {
 
 	config.AdminLoginRegionProtection = AdminLoginRegionProtectionConfig{Enabled: true}
 	if err := config.normalizeAndValidate(); err != nil {
-		t.Fatalf("开启后空地区列表应表示不限制: %v", err)
+		t.Fatalf("开启后空地区列表应表示仅局域网: %v", err)
 	}
 	if len(config.AdminLoginRegionProtection.AllowedRegions) != 0 ||
 		!config.AdminLoginRegionProtection.AllowLAN {

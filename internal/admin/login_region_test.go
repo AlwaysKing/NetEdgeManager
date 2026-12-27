@@ -86,10 +86,13 @@ func TestAdminLoginRegionProtectionFlow(t *testing.T) {
 
 	regionConfig.Enabled = true
 	regionConfig.AllowedRegions = nil
-	regionConfig.AllowLAN = false
+	regionConfig.AllowLAN = true
 	server.adminLoginRegionProtection = regionConfig
-	if recorder := postAdminLogin(server, "203.0.113.99", "secret-123"); recorder.Code != http.StatusOK {
-		t.Fatalf("未配置允许地区时应不限制登录区域: %d body=%q", recorder.Code, recorder.Body.String())
+	if recorder := postAdminLogin(server, "203.0.113.99", "secret-123"); recorder.Code != http.StatusForbidden {
+		t.Fatalf("未配置允许地区时公网登录应拒绝: %d body=%q", recorder.Code, recorder.Body.String())
+	}
+	if recorder := postAdminLogin(server, "172.31.254.254", "secret-123"); recorder.Code != http.StatusOK {
+		t.Fatalf("未配置允许地区时局域网登录应放行: %d body=%q", recorder.Code, recorder.Body.String())
 	}
 }
 
@@ -186,22 +189,23 @@ func TestAdminLoginRegionProtectionSettingsPersistAndPreventSelfLock(t *testing.
 		t.Fatalf("关闭局域网放行并排除当前内网来源状态 = %d body=%q", privateBlocked.Code, privateBlocked.Body.String())
 	}
 
-	unrestricted := patchAdminSettingsFromIP(t, server, "172.31.254.254", map[string]any{
+	lanOnly := patchAdminSettingsFromIP(t, server, "172.31.254.254", map[string]any{
 		"admin_login_region_protection": map[string]any{
 			"enabled":         true,
 			"allowed_regions": []string{},
 			"allow_lan":       false,
 		},
 	})
-	if unrestricted.Code != http.StatusOK {
-		t.Fatalf("保存空允许地区状态 = %d body=%q", unrestricted.Code, unrestricted.Body.String())
+	if lanOnly.Code != http.StatusOK {
+		t.Fatalf("保存仅局域网状态 = %d body=%q", lanOnly.Code, lanOnly.Body.String())
 	}
-	if err := json.NewDecoder(unrestricted.Body).Decode(&saved); err != nil {
+	if err := json.NewDecoder(lanOnly.Body).Decode(&saved); err != nil {
 		t.Fatal(err)
 	}
 	if !saved.AdminLoginRegionProtection.Enabled ||
-		len(saved.AdminLoginRegionProtection.AllowedRegions) != 0 {
-		t.Fatalf("空允许地区应保存为不限制: %#v", saved.AdminLoginRegionProtection)
+		len(saved.AdminLoginRegionProtection.AllowedRegions) != 0 ||
+		!saved.AdminLoginRegionProtection.AllowLAN {
+		t.Fatalf("空允许地区应保存为仅局域网: %#v", saved.AdminLoginRegionProtection)
 	}
 }
 

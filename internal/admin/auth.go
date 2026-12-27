@@ -319,7 +319,7 @@ func (server *Server) adminLoginRegionAllowed(
 	clientIP string,
 	config forward.AdminLoginRegionProtectionConfig,
 ) bool {
-	if !config.Enabled || len(config.AllowedRegions) == 0 {
+	if !config.Enabled {
 		return true
 	}
 	if server.manager == nil {

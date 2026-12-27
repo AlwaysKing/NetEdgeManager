@@ -4932,7 +4932,7 @@
                       <input id="settings-admin-login-region-allow-lan" type="checkbox">
                       <span>允许局域网访问</span>
                     </label>
-                    <p class="settings-hint">本机所有 IP 始终允许访问；勾选后，局域网内其他设备也不受登录区域限制。</p>
+                    <p class="settings-hint">本机所有 IP 始终允许访问；未添加地区时强制仅允许局域网访问，添加地区后可决定是否继续允许局域网。</p>
                     <div class="settings-region-builder region-picker">
                       <div id="settings-admin-login-region-group"></div>
                       <div id="settings-admin-login-region-province"></div>
@@ -4940,7 +4940,7 @@
                       <button id="settings-admin-login-region-add" class="secondary" type="button">添加地区</button>
                     </div>
                     <div id="settings-admin-login-region-list" class="settings-region-list"></div>
-                    <p id="settings-admin-login-region-empty" class="settings-hint">未添加地区时不限制登录区域。</p>
+                    <p id="settings-admin-login-region-empty" class="settings-hint">未添加地区时仅允许本机和局域网访问。</p>
                   </div>
                   <p id="settings-admin-login-region-message" class="form-message" aria-live="polite"></p>
                 </form>
@@ -7041,9 +7041,18 @@
     function updateAdminLoginRegionFields() {
       const enabled = settingsAdminLoginRegionEnabled.checked;
       settingsAdminLoginRegionFields.hidden = !enabled;
+      updateAdminLoginRegionAllowLANState();
       if (enabled) {
         ensureAdminLoginRegionPicker();
       }
+    }
+
+    function updateAdminLoginRegionAllowLANState() {
+      const forced = settingsAdminLoginRegionEnabled.checked && adminLoginRegionDraft.length === 0;
+      if (forced) {
+        settingsAdminLoginRegionAllowLAN.checked = true;
+      }
+      settingsAdminLoginRegionAllowLAN.disabled = forced;
     }
 
     function ensureAdminLoginRegionPicker() {
@@ -7125,6 +7134,7 @@
         settingsAdminLoginRegionList.append(chip);
       }
       settingsAdminLoginRegionEmpty.hidden = adminLoginRegionDraft.length > 0;
+      updateAdminLoginRegionAllowLANState();
     }
 
     function renderAdminLoginRegionSettings(settings) {

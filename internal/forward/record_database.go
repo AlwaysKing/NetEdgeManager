@@ -76,6 +76,12 @@ func ensureRecordDatabaseSchema(sqlDB *sql.DB) error {
 			protocol TEXT NOT NULL DEFAULT 'tcp',
 			rule_id INTEGER NOT NULL,
 			rule_name TEXT NOT NULL,
+			rule_key TEXT NOT NULL DEFAULT '',
+			site_id INTEGER NOT NULL DEFAULT 0,
+			site_name TEXT NOT NULL DEFAULT '',
+			status_code INTEGER NOT NULL DEFAULT 0,
+			path TEXT NOT NULL DEFAULT '',
+			reason TEXT NOT NULL DEFAULT '',
 			local_port INTEGER NOT NULL,
 			client TEXT NOT NULL,
 			target TEXT NOT NULL,
@@ -104,6 +110,12 @@ func ensureForwardRecordColumns(sqlDB *sql.DB) error {
 	}
 	hasKind := false
 	hasProtocol := false
+	hasRuleKey := false
+	hasSiteID := false
+	hasSiteName := false
+	hasStatusCode := false
+	hasPath := false
+	hasReason := false
 	for rows.Next() {
 		var cid int
 		var name string
@@ -121,6 +133,20 @@ func ensureForwardRecordColumns(sqlDB *sql.DB) error {
 		if name == "protocol" {
 			hasProtocol = true
 		}
+		switch name {
+		case "rule_key":
+			hasRuleKey = true
+		case "site_id":
+			hasSiteID = true
+		case "site_name":
+			hasSiteName = true
+		case "status_code":
+			hasStatusCode = true
+		case "path":
+			hasPath = true
+		case "reason":
+			hasReason = true
+		}
 	}
 	if err := rows.Close(); err != nil {
 		return fmt.Errorf("关闭转发记录表结构查询失败: %w", err)
@@ -133,6 +159,36 @@ func ensureForwardRecordColumns(sqlDB *sql.DB) error {
 	if !hasProtocol {
 		if _, err := sqlDB.Exec(`ALTER TABLE forward_records ADD COLUMN protocol TEXT NOT NULL DEFAULT 'tcp'`); err != nil {
 			return fmt.Errorf("补充转发记录协议字段失败: %w", err)
+		}
+	}
+	if !hasRuleKey {
+		if _, err := sqlDB.Exec(`ALTER TABLE forward_records ADD COLUMN rule_key TEXT NOT NULL DEFAULT ''`); err != nil {
+			return fmt.Errorf("补充转发记录规则键字段失败: %w", err)
+		}
+	}
+	if !hasSiteID {
+		if _, err := sqlDB.Exec(`ALTER TABLE forward_records ADD COLUMN site_id INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return fmt.Errorf("补充转发记录站点 ID 字段失败: %w", err)
+		}
+	}
+	if !hasSiteName {
+		if _, err := sqlDB.Exec(`ALTER TABLE forward_records ADD COLUMN site_name TEXT NOT NULL DEFAULT ''`); err != nil {
+			return fmt.Errorf("补充转发记录站点名称字段失败: %w", err)
+		}
+	}
+	if !hasStatusCode {
+		if _, err := sqlDB.Exec(`ALTER TABLE forward_records ADD COLUMN status_code INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return fmt.Errorf("补充转发记录状态码字段失败: %w", err)
+		}
+	}
+	if !hasPath {
+		if _, err := sqlDB.Exec(`ALTER TABLE forward_records ADD COLUMN path TEXT NOT NULL DEFAULT ''`); err != nil {
+			return fmt.Errorf("补充转发记录路径字段失败: %w", err)
+		}
+	}
+	if !hasReason {
+		if _, err := sqlDB.Exec(`ALTER TABLE forward_records ADD COLUMN reason TEXT NOT NULL DEFAULT ''`); err != nil {
+			return fmt.Errorf("补充转发记录原因字段失败: %w", err)
 		}
 	}
 	if _, err := sqlDB.Exec(`CREATE INDEX IF NOT EXISTS idx_forward_records_kind ON forward_records(kind)`); err != nil {

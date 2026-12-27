@@ -158,6 +158,73 @@ func (manager *Manager) geoLocator() geoip.Locator {
 	return holder.locator
 }
 
+// ClientIPAllowedByRegions 判断客户端地址是否属于允许地区。
+// 本机地址始终放行；其他内网地址由 allowLAN 控制；公网地址通过 GeoIP 匹配。
+func (manager *Manager) ClientIPAllowedByRegions(clientIP string, allowedRegions []string, allowLAN bool) bool {
+	host := strings.TrimSpace(clientIP)
+	if parsed := net.ParseIP(host); parsed == nil {
+		if splitHost, _, err := net.SplitHostPort(host); err == nil {
+			host = splitHost
+		}
+	}
+	if zoneIndex := strings.LastIndex(host, "%"); zoneIndex >= 0 {
+		host = host[:zoneIndex]
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return false
+	}
+	if ipv4 := ip.To4(); ipv4 != nil {
+		ip = ipv4
+	}
+	if isLocalMachineIP(ip) {
+		return true
+	}
+	if isPrivateIP(ip) {
+		return allowLAN
+	}
+	locator := manager.geoLocator()
+	if locator == nil {
+		return false
+	}
+	location, ok := locator.Lookup(ip)
+	if !ok {
+		return false
+	}
+	for _, region := range allowedRegions {
+		if geoip.MatchRegion(region, location) {
+			return true
+		}
+	}
+	return false
+}
+
+func isLocalMachineIP(ip net.IP) bool {
+	if ip == nil {
+		return false
+	}
+	if ip.IsLoopback() {
+		return true
+	}
+	addresses, err := net.InterfaceAddrs()
+	if err != nil {
+		return false
+	}
+	for _, address := range addresses {
+		var candidate net.IP
+		switch value := address.(type) {
+		case *net.IPNet:
+			candidate = value.IP
+		case *net.IPAddr:
+			candidate = value.IP
+		}
+		if candidate != nil && candidate.Equal(ip) {
+			return true
+		}
+	}
+	return false
+}
+
 // Start 启动管理器并绑定配置中的初始规则，允许初始规则为空。
 func (manager *Manager) Start(config Config) error {
 	if err := config.normalizeAndValidate(); err != nil {
@@ -182,6 +249,9 @@ func (manager *Manager) Start(config Config) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	rules := make(map[int]*managedRule, len(config.Rules))
 	maxRuleID := manager.nextRuleID
+	for index := range config.Rules {
+		config.Rules[index].UID = EnsureRuleUID(config.Rules[index].UID)
+	}
 	for _, rule := range config.Rules {
 		var runners []*ruleRunner
 		if !rule.Disabled {
@@ -235,6 +305,7 @@ func (manager *Manager) AddRule(rule Rule) (Rule, error) {
 		return Rule{}, err
 	}
 	rule.ID = ruleID
+	rule.UID = EnsureRuleUID(rule.UID)
 	if err := manager.validateRulePortConflictsLocked(rule, 0); err != nil {
 		return Rule{}, err
 	}
@@ -282,6 +353,9 @@ func (manager *Manager) UpdateRule(identifier int, rule Rule) (previous Rule, up
 		return Rule{}, Rule{}, false, nil
 	}
 	rule.ID = ruleID
+	if strings.TrimSpace(rule.UID) == "" {
+		rule.UID = managed.rule.UID
+	}
 	if err := manager.validateProtectionReferences(rule.ProtectionRuleIDs, false); err != nil {
 		return Rule{}, Rule{}, true, err
 	}
@@ -420,6 +494,7 @@ func (manager *Manager) startRuleRunners(parent context.Context, rule Rule) ([]*
 	for _, endpoint := range endpoints {
 		runnerRule := Rule{
 			ID:   rule.ID,
+			UID:  rule.UID,
 			Name: rule.Name,
 			Mappings: []RuleMapping{{
 				Protocol:   endpoint.Protocol,
@@ -539,6 +614,44 @@ func (manager *Manager) AddRecord(record ForwardRecord) uint64 {
 		return 0
 	}
 	return logs.AddCompleted(record)
+}
+
+// SetRecordCommitHook 设置记录成功落盘后的非阻塞统计回调。
+func (manager *Manager) SetRecordCommitHook(hook func([]ForwardRecord)) {
+	manager.mu.RLock()
+	logs := manager.logs
+	manager.mu.RUnlock()
+	if logs != nil {
+		logs.SetCommitHook(hook)
+	}
+}
+
+// RecordsAfterID 按记录 ID 升序读取增量记录，供统计回补使用。
+func (manager *Manager) RecordsAfterID(afterID uint64, limit int) ([]ForwardRecord, error) {
+	manager.mu.RLock()
+	logs := manager.logs
+	manager.mu.RUnlock()
+	if logs == nil {
+		return nil, nil
+	}
+	return logs.RecordsAfterID(afterID, limit)
+}
+
+// ActiveRuleConnectionCounts 返回当前进行中的流量转发连接数。
+func (manager *Manager) ActiveRuleConnectionCounts() map[string]int64 {
+	manager.mu.RLock()
+	logs := manager.logs
+	manager.mu.RUnlock()
+	if logs == nil {
+		return nil
+	}
+	return logs.ActiveRuleConnectionCounts()
+}
+
+// ClientLocationLabel 返回客户端地址对应的地区标签，供统计后台归类使用。
+func (manager *Manager) ClientLocationLabel(address string) string {
+	label, _ := describeClientLocation(address, manager.geoLocator())
+	return label
 }
 
 func (manager *Manager) enrichRecordLocations(records []ForwardRecord) {
@@ -891,6 +1004,7 @@ func (runner *ruleRunner) serveTCP() {
 			runner.manager.logs.AddCompleted(ForwardRecord{
 				StartedAt: startedAt,
 				Protocol:  protocolTCP,
+				RuleKey:   ForwardRuleKey(runner.rule.UID),
 				RuleID:    runner.rule.ID,
 				RuleName:  runner.rule.Name,
 				LocalPort: runner.listenPort,
@@ -920,6 +1034,7 @@ func (runner *ruleRunner) handleConnection(client net.Conn, startedAt time.Time,
 	record := ForwardRecord{
 		StartedAt: startedAt,
 		Protocol:  protocolTCP,
+		RuleKey:   ForwardRuleKey(runner.rule.UID),
 		RuleID:    runner.rule.ID,
 		RuleName:  runner.rule.Name,
 		LocalPort: runner.listenPort,

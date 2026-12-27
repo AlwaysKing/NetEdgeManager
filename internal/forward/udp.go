@@ -145,6 +145,7 @@ func (runner *ruleRunner) runUDPSession(session *udpSession) {
 	recordID := runner.manager.logs.AddActive(ForwardRecord{
 		StartedAt: session.startedAt,
 		Protocol:  protocolUDP,
+		RuleKey:   ForwardRuleKey(runner.rule.UID),
 		RuleID:    runner.rule.ID,
 		RuleName:  runner.rule.Name,
 		LocalPort: runner.listenPort,
@@ -265,6 +266,7 @@ func (runner *ruleRunner) recordBlockedUDP(clientAddress net.Addr, startedAt tim
 	runner.manager.logs.AddCompleted(ForwardRecord{
 		StartedAt: startedAt,
 		Protocol:  protocolUDP,
+		RuleKey:   ForwardRuleKey(runner.rule.UID),
 		RuleID:    runner.rule.ID,
 		RuleName:  runner.rule.Name,
 		LocalPort: runner.listenPort,

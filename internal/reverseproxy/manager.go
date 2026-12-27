@@ -80,6 +80,8 @@ type Manager struct {
 	protectionProvider ProtectionProvider
 	accessAuthProvider AccessAuthProvider
 	recordProvider     RecordProvider
+	activeMu           sync.Mutex
+	activeRequests     map[string]int64
 }
 
 // NewManager 创建反向代理管理器。
@@ -123,6 +125,15 @@ func NewManager(database *sql.DB, logger *slog.Logger, portOwner func(int) strin
 			}
 		}
 	}
+	for index := range rules {
+		if strings.TrimSpace(rules[index].UID) != "" {
+			continue
+		}
+		rules[index].UID = forward.EnsureRuleUID("")
+		if err := saveRuleToDB(database, rules[index]); err != nil {
+			return nil, err
+		}
+	}
 
 	siteIDs := make(map[int]struct{}, len(sites))
 	for _, site := range sites {
@@ -152,6 +163,7 @@ func NewManager(database *sql.DB, logger *slog.Logger, portOwner func(int) strin
 		ports:          make(map[int]*portRuntime),
 		nextSiteID:     nextSiteID,
 		nextRuleID:     nextRuleID,
+		activeRequests: make(map[string]int64),
 	}, nil
 }
 
@@ -621,6 +633,7 @@ func (manager *Manager) CreateRule(siteID int, input RuleInput) (RuleView, error
 	oldRules := manager.sortedRulesForSiteLocked(siteID)
 	rule := ProxyRule{
 		SiteID:             siteID,
+		UID:                forward.EnsureRuleUID(""),
 		Subdomain:          input.Subdomain,
 		Domains:            append([]string(nil), input.Domains...),
 		Upstream:           input.Upstream,
@@ -1524,4 +1537,41 @@ func listenerPorts(listeners []Listener) []int {
 		ports = append(ports, listener.Port)
 	}
 	return ports
+}
+
+func (manager *Manager) trackActiveRuleRequest(ruleKey string) func() {
+	if manager == nil || ruleKey == "" {
+		return func() {}
+	}
+	manager.activeMu.Lock()
+	if manager.activeRequests == nil {
+		manager.activeRequests = make(map[string]int64)
+	}
+	manager.activeRequests[ruleKey]++
+	manager.activeMu.Unlock()
+	return func() {
+		manager.activeMu.Lock()
+		if manager.activeRequests[ruleKey] <= 1 {
+			delete(manager.activeRequests, ruleKey)
+		} else {
+			manager.activeRequests[ruleKey]--
+		}
+		manager.activeMu.Unlock()
+	}
+}
+
+// ActiveRuleRequestCounts 返回当前进行中的反向代理请求数。
+func (manager *Manager) ActiveRuleRequestCounts() map[string]int64 {
+	if manager == nil {
+		return nil
+	}
+	manager.activeMu.Lock()
+	defer manager.activeMu.Unlock()
+	counts := make(map[string]int64, len(manager.activeRequests))
+	for key, count := range manager.activeRequests {
+		if count > 0 {
+			counts[key] = count
+		}
+	}
+	return counts
 }

@@ -315,6 +315,19 @@ func (server *Server) handleSession(writer http.ResponseWriter, request *http.Re
 	writeJSON(writer, http.StatusOK, sessionResponse{Authenticated: true, PasswordEnabled: false})
 }
 
+func (server *Server) adminLoginRegionAllowed(
+	clientIP string,
+	config forward.AdminLoginRegionProtectionConfig,
+) bool {
+	if !config.Enabled || len(config.AllowedRegions) == 0 {
+		return true
+	}
+	if server.manager == nil {
+		return false
+	}
+	return server.manager.ClientIPAllowedByRegions(clientIP, config.AllowedRegions, config.AllowLAN)
+}
+
 func (server *Server) handleLogin(writer http.ResponseWriter, request *http.Request) {
 	if request.Method != http.MethodPost {
 		writer.Header().Set("Allow", http.MethodPost)
@@ -327,6 +340,11 @@ func (server *Server) handleLogin(writer http.ResponseWriter, request *http.Requ
 		return
 	}
 	clientIP := requestClientIP(request)
+	loginRegionProtection := server.configuredAdminLoginRegionProtection()
+	if !server.adminLoginRegionAllowed(clientIP, loginRegionProtection) {
+		writeError(writer, http.StatusForbidden, "当前地区不允许登录管理面板")
+		return
+	}
 	loginProtection := server.configuredAdminLoginProtection()
 	if server.loginGuard.blocked(clientIP, loginProtection) {
 		writeError(writer, http.StatusUnauthorized, "访问密码不正确")
@@ -354,6 +372,12 @@ func (server *Server) handleLogin(writer http.ResponseWriter, request *http.Requ
 	if passwordHash == "" {
 		server.loginMu.Unlock()
 		writeError(writer, http.StatusBadRequest, "当前未设置访问密码")
+		return
+	}
+	loginRegionProtection = server.configuredAdminLoginRegionProtection()
+	if !server.adminLoginRegionAllowed(clientIP, loginRegionProtection) {
+		server.loginMu.Unlock()
+		writeError(writer, http.StatusForbidden, "当前地区不允许登录管理面板")
 		return
 	}
 	loginProtection = server.configuredAdminLoginProtection()

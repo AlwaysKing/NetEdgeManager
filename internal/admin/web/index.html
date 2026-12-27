@@ -1345,6 +1345,843 @@
       text-align: center;
     }
 
+    .stats-page {
+      display: grid;
+      gap: 16px;
+    }
+
+    .stats-range-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .stats-range-button {
+      padding: 6px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      background: var(--panel);
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .stats-range-button:hover {
+      color: var(--text);
+      background: var(--neutral-bg);
+    }
+
+    .stats-range-button.is-active {
+      border-color: var(--primary);
+      color: #fff;
+      background: var(--primary);
+    }
+
+    .stats-breadcrumb {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .stats-breadcrumb button {
+      padding: 2px 4px;
+      border: 0;
+      color: var(--primary);
+      background: transparent;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .stats-breadcrumb button:hover {
+      text-decoration: underline;
+    }
+
+    .stats-breadcrumb .stats-crumb-current {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .stats-overview-blocks {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .stats-overview-block,
+    .stats-overview-block-content,
+    .stats-panel,
+    .stats-kpi,
+    .stats-mini-chart {
+      align-content: start;
+    }
+
+    .stats-overview-block {
+      display: grid;
+      grid-column: 1 / -1;
+      gap: 14px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .stats-overview-block.is-small {
+      grid-column: span 1;
+      padding: 14px;
+    }
+
+    .stats-overview-block-content {
+      display: grid;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .stats-overview-block.is-small .stats-kpi-grid {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .stats-overview-block.is-small .stats-kpi {
+      padding: 8px 9px;
+      gap: 2px;
+    }
+
+    .stats-overview-block.is-small .stats-kpi-label {
+      font-size: 11px;
+    }
+
+    .stats-overview-block.is-small .stats-kpi-value {
+      font-size: 15px;
+    }
+
+    .stats-overview-block.is-small .stats-overview-block-title {
+      font-size: 15px;
+    }
+
+    .stats-overview-block-head {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 24px;
+    }
+
+    .stats-overview-block-actions {
+      display: flex;
+      flex: 0 0 auto;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 8px;
+      height: 24px;
+    }
+
+    .stats-panel-size-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .stats-panel-size-toggle:hover {
+      color: var(--text);
+      background: var(--neutral-bg);
+    }
+
+    .stats-panel-size-toggle.is-active {
+      color: var(--primary);
+    }
+
+    .stats-panel-size-toggle .icon {
+      width: 14px;
+      height: 14px;
+    }
+
+    .stats-mini-chart-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .stats-mini-chart {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+      padding: 10px;
+      border: 1px solid var(--line-soft);
+      border-radius: 10px;
+      background: #fbfdff;
+    }
+
+    .stats-mini-chart-title {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    @media (max-width: 1000px) {
+      .stats-overview-block.is-small {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .stats-overview-block.is-small .stats-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .stats-overview-block-heading {
+      display: flex;
+      flex: 1 1 auto;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      height: 24px;
+    }
+
+    .stats-block-drag-handle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      color: var(--muted);
+      background: transparent;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .stats-block-drag-handle:hover {
+      color: var(--text);
+      background: var(--neutral-bg);
+    }
+
+    .stats-block-drag-handle:active {
+      cursor: grabbing;
+    }
+
+    .stats-block-drag-handle .icon {
+      width: 14px;
+      height: 14px;
+    }
+
+    .stats-overview-block.is-dragging {
+      opacity: 0.96;
+      outline: 1px solid var(--primary-light);
+      box-shadow: 0 18px 48px rgba(15, 23, 42, 0.2);
+      transition: none;
+    }
+
+    .stats-sort-placeholder {
+      grid-column: 1 / -1;
+      border: 1px dashed var(--primary-light);
+      border-radius: 16px;
+      background: rgba(239, 246, 255, 0.65);
+    }
+
+    .stats-sort-placeholder.is-small {
+      grid-column: span 1;
+    }
+
+    @media (max-width: 1000px) {
+      .stats-sort-placeholder.is-small {
+        grid-column: 1 / -1;
+      }
+    }
+
+    .stats-overview-blocks.is-sorting,
+    body.stats-block-dragging {
+      user-select: none;
+    }
+
+    body.stats-block-dragging {
+      cursor: grabbing;
+    }
+
+    .stats-overview-block-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 24px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .stats-block-link {
+      display: inline-flex;
+      align-items: center;
+      height: 24px;
+      padding: 0 4px;
+      border: 0;
+      border-radius: 6px;
+      color: var(--muted);
+      background: transparent;
+      font-size: 12.5px;
+      line-height: 1;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .stats-block-link:hover {
+      color: var(--text);
+      background: var(--neutral-bg);
+    }
+
+    .stats-overview-block .stats-kpi-grid {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+
+    .stats-overview-block .stats-panel {
+      background: #fbfdff;
+    }
+
+    @media (max-width: 900px) {
+      .stats-overview-block .stats-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .stats-overview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+
+    .stats-module-card {
+      display: grid;
+      gap: 14px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .stats-module-card:hover,
+    .stats-module-card:focus-visible {
+      border-color: var(--primary-light);
+      transform: translateY(-1px);
+    }
+
+    .stats-module-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .stats-module-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .stats-module-title .icon {
+      width: 18px;
+      height: 18px;
+      color: var(--primary);
+    }
+
+    .stats-module-arrow {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .stats-module-chart-label {
+      margin-bottom: -6px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .stats-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+      gap: 10px;
+    }
+
+    .stats-kpi {
+      display: grid;
+      gap: 4px;
+      padding: 10px 12px;
+      border: 1px solid var(--line-soft);
+      border-radius: 10px;
+      background: #fbfdff;
+    }
+
+    .stats-kpi-label {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .stats-kpi-value {
+      font-size: 18px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.3;
+      overflow-wrap: anywhere;
+    }
+
+    .stats-kpi-value.is-small {
+      font-size: 15px;
+    }
+
+    .stats-kpi-sub {
+      color: var(--muted);
+      font-size: 11.5px;
+    }
+
+    .stats-panel-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 16px;
+    }
+
+    .stats-panel-grid.is-large {
+      grid-template-columns: 1fr;
+    }
+
+    .stats-panel {
+      display: grid;
+      gap: 10px;
+      min-width: 0;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--panel);
+    }
+
+    .stats-panel-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .stats-panel-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .stats-chart-size-toggle {
+      display: inline-flex;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .stats-chart-size-toggle:hover {
+      color: var(--text);
+      background: var(--neutral-bg);
+    }
+
+    .stats-chart-size-toggle .icon {
+      width: 14px;
+      height: 14px;
+    }
+
+    .stats-panel-hint {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .stats-site-trends {
+      display: grid;
+      gap: 10px;
+    }
+
+    .stats-section-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .stats-chart-inline-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 8px;
+      align-items: center;
+    }
+
+    .stats-site-select-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      justify-self: start;
+      padding: 2px 4px;
+      border: 0;
+      border-radius: 6px;
+      color: var(--muted);
+      background: transparent;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    .stats-site-select-button:hover {
+      color: var(--text);
+      background: var(--neutral-bg);
+    }
+
+    .stats-chart-site-control {
+      min-height: 0;
+    }
+
+    .stats-chart-host {
+      display: grid;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .stats-site-picker-options {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 8px;
+      max-height: 46vh;
+      overflow: auto;
+    }
+
+    .stats-site-picker-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .stats-site-picker-option:hover {
+      border-color: var(--primary-light);
+      background: #f8fbff;
+    }
+
+    .stats-site-picker-option input[type="checkbox"] {
+      width: auto;
+      margin: 0;
+    }
+
+    .stats-site-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 4px;
+      border: 0;
+      border-radius: 6px;
+      color: var(--muted);
+      background: transparent;
+      font-size: 12.5px;
+      line-height: 1.5;
+      cursor: pointer;
+    }
+
+    .stats-site-toggle:hover {
+      color: var(--text);
+      background: var(--neutral-bg);
+    }
+
+    .stats-site-toggle .stats-legend-swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      opacity: 0.28;
+    }
+
+    .stats-site-toggle.is-active {
+      color: #334155;
+      background: transparent;
+      font-weight: 600;
+    }
+
+    .stats-site-toggle.is-active .stats-legend-swatch {
+      opacity: 1;
+    }
+
+    .stats-chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .stats-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .stats-legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    .stats-chart-canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 220px;
+      min-width: 0;
+    }
+
+    .stats-chart-canvas-wrap.is-compact {
+      height: 132px;
+    }
+
+    .stats-chart-canvas-wrap.is-large {
+      height: 360px;
+    }
+
+    .stats-chart-canvas-wrap canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    .stats-chart-canvas-empty {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #94a3b8;
+      font-size: 13px;
+      pointer-events: none;
+    }
+
+    .stats-donut-layout {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .stats-donut-canvas-wrap {
+      position: relative;
+      flex: 0 0 200px;
+      width: 200px;
+      height: 200px;
+      max-width: 100%;
+    }
+
+    .stats-donut-legend {
+      display: grid;
+      flex: 1 1 180px;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .stats-donut-legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      font-size: 12.5px;
+    }
+
+    .stats-donut-legend-dot {
+      flex: 0 0 auto;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+
+    .stats-donut-legend-name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .stats-donut-legend-value {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .stats-table {
+      width: 100%;
+      min-width: 0;
+    }
+
+    .stats-table th,
+    .stats-table td {
+      padding: 8px 8px;
+      font-size: 13px;
+      vertical-align: top;
+      white-space: normal;
+    }
+
+    .stats-table th {
+      white-space: nowrap;
+    }
+
+    .stats-table td.is-number,
+    .stats-table th.is-number {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stats-click-row {
+      cursor: pointer;
+    }
+
+    .stats-click-row:hover td {
+      background: #f1f7ff;
+    }
+
+    .stats-click-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-start;
+      height: auto;
+      min-height: 0;
+      padding: 0;
+      border: 0;
+      color: var(--primary);
+      background: transparent;
+      font: inherit;
+      line-height: inherit;
+      text-align: left;
+      white-space: normal;
+      cursor: pointer;
+    }
+
+    .stats-click-link:hover {
+      text-decoration: underline;
+    }
+
+    .stats-rank-list {
+      display: grid;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .stats-rank-item {
+      display: grid;
+      gap: 4px;
+    }
+
+    .stats-rank-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12.5px;
+    }
+
+    .stats-rank-name {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .stats-rank-value {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .stats-rank-bar {
+      height: 6px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: var(--neutral-bg);
+    }
+
+    .stats-rank-bar > span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--primary-light), var(--primary));
+    }
+
+    .stats-empty {
+      padding: 26px 12px;
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+
+    .stats-detail-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .stats-detail-title {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.3;
+      overflow-wrap: anywhere;
+    }
+
+    .stats-detail-meta {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 12.5px;
+      line-height: 1.6;
+    }
+
+    .stats-status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .stats-status-chip.is-success { color: var(--success); background: var(--success-bg); }
+    .stats-status-chip.is-client { color: var(--warning-text); background: var(--warning-bg); }
+    .stats-status-chip.is-server { color: var(--danger); background: var(--danger-bg); }
+    .stats-status-chip.is-blocked { color: #9d174d; background: #fdf2f8; }
+
+    #stats-rule-dialog .dialog-body {
+      max-height: 72vh;
+      overflow: auto;
+    }
+
     dialog {
       width: min(480px, calc(100vw - 32px));
       max-height: calc(100vh - 32px);
@@ -1391,6 +2228,14 @@
     }
 
     #records-time-range-dialog {
+      width: min(560px, calc(100vw - 32px));
+    }
+
+    #stats-rule-dialog {
+      width: min(1080px, calc(100vw - 32px));
+    }
+
+    #stats-site-picker-dialog {
       width: min(560px, calc(100vw - 32px));
     }
 
@@ -1886,6 +2731,10 @@
     }
 
     .proxy-rules-table th:nth-child(6) {
+      width: 128px;
+    }
+
+    .proxy-rules-table th:nth-child(7) {
       width: 108px;
     }
 
@@ -1947,6 +2796,36 @@
     .proxy-rules-table .actions button {
       width: 30px;
       height: 30px;
+    }
+
+    .recent-stat-cell {
+      white-space: nowrap;
+    }
+
+    .recent-stat-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 76px;
+      padding: 4px 9px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: var(--text);
+      background: var(--panel);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+
+    .recent-stat-button:hover,
+    .recent-stat-button:focus-visible {
+      border-color: var(--primary-light);
+      background: #eff6ff;
+      color: var(--primary);
+    }
+
+    .recent-stat-button.is-empty {
+      color: var(--muted);
     }
 
     .ddns-provider-list {
@@ -2871,6 +3750,11 @@
       border-top: 1px solid var(--line-soft);
     }
 
+    .settings-form > .settings-subsection:first-child {
+      padding-top: 0;
+      border-top: 0;
+    }
+
     .settings-subsection h3 {
       margin: 0;
       font-size: 14px;
@@ -2935,6 +3819,65 @@
     .settings-admin-login-ban-heading {
       display: inline-flex;
       align-items: center;
+    }
+
+    #settings-admin-login-region-fields {
+      display: grid;
+      gap: 8px;
+    }
+
+    .settings-region-builder {
+      align-items: stretch;
+    }
+
+    .settings-region-builder .dropdown {
+      flex: 1 1 128px;
+    }
+
+    .settings-region-builder > button {
+      height: 42px;
+      flex: 0 0 auto;
+      padding-inline: 16px;
+    }
+
+    .settings-region-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .settings-region-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 30px;
+      padding: 3px 4px 3px 10px;
+      border: 1px solid #bfdbfe;
+      border-radius: 999px;
+      color: #1d4ed8;
+      background: #eff6ff;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .settings-region-chip button {
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      color: #1d4ed8;
+      background: transparent;
+      box-shadow: none;
+      font-size: 15px;
+      line-height: 1;
+    }
+
+    .settings-region-chip button:hover:not(:disabled) {
+      color: var(--danger);
+      background: #fecdd3;
+      box-shadow: none;
+      transform: none;
     }
 
     #refresh-admin-login-bans-button {
@@ -3413,6 +4356,10 @@
           <span>黑名单列表</span>
         </button>
         <div class="nav-divider" role="separator" aria-hidden="true"></div>
+        <button class="nav-item" data-view="stats" type="button">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 4-4 3 3 5-6"/></svg>
+          <span>统计</span>
+        </button>
         <button class="nav-item" data-view="records" type="button">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
           <span>转发记录</span>
@@ -3474,6 +4421,7 @@
                         <th>上游</th>
                         <th>防护规则</th>
                         <th>状态</th>
+                        <th>统计</th>
                         <th class="actions-header">操作</th>
                       </tr>
                     </thead>
@@ -3514,6 +4462,7 @@
                     <th>映射（协议 / 本地端口 / 目标地址 / 目标端口）</th>
                     <th>防护规则</th>
                     <th>状态</th>
+                    <th>统计</th>
                     <th class="actions-header">操作</th>
                   </tr>
                 </thead>
@@ -3521,6 +4470,27 @@
               </table>
             </div>
           </section>
+        </section>
+
+        <section id="stats-view" class="view" aria-labelledby="stats-title">
+          <div class="view-header">
+            <div>
+              <h1 id="stats-title">统计</h1>
+              <p class="subtitle">按总览、站点和规则逐层查看访问量、流量与访问质量。</p>
+            </div>
+            <div class="toolbar">
+              <div id="stats-range-bar" class="stats-range-bar" role="group" aria-label="统计时间范围">
+                <button class="stats-range-button" data-stats-range="1h" type="button">1 小时</button>
+                <button class="stats-range-button is-active" data-stats-range="24h" type="button">24 小时</button>
+                <button class="stats-range-button" data-stats-range="7d" type="button">7 天</button>
+                <button class="stats-range-button" data-stats-range="30d" type="button">30 天</button>
+                <button class="stats-range-button" data-stats-range="90d" type="button">90 天</button>
+                <button class="stats-range-button" data-stats-range="1y" type="button">1 年</button>
+              </div>
+              <button id="refresh-stats-button" class="secondary" type="button">刷新</button>
+            </div>
+          </div>
+          <div id="stats-content" class="stats-page"></div>
         </section>
 
         <section id="records-view" class="view" aria-labelledby="records-title">
@@ -3851,7 +4821,17 @@
                   <p id="admin-port-message" class="form-message" aria-live="polite"></p>
                   <p id="settings-admin-port-hint" class="settings-hint"></p>
                 </form>
+              </div>
+            </section>
 
+            <section class="panel settings-panel" aria-labelledby="login-settings-title">
+              <div class="settings-panel-header">
+                <div>
+                  <h2 id="login-settings-title">登录与安全</h2>
+                  <p class="subtitle">管理界面密码、登录保护与会话保持。</p>
+                </div>
+              </div>
+              <div class="settings-form">
                 <form id="password-form" class="settings-subsection">
                   <input type="text" name="admin_username" value="admin" autocomplete="username" hidden>
                   <div class="settings-subsection-header">
@@ -3936,6 +4916,35 @@
                   <p id="settings-admin-login-protection-message" class="form-message" aria-live="polite"></p>
                 </form>
 
+                <form id="admin-login-region-form" class="settings-subsection">
+                  <div class="settings-subsection-header">
+                    <div>
+                      <h3>限制管理面板登录区域</h3>
+                      <p class="settings-hint">开启后仅允许列表内地区完成密码登录；修改后立即生效，GeoIP 未就绪或无法定位时公网来源将被拒绝。</p>
+                    </div>
+                  </div>
+                  <label class="checkbox-inline">
+                    <input id="settings-admin-login-region-enabled" type="checkbox">
+                    <span>仅允许指定地区登录</span>
+                  </label>
+                  <div id="settings-admin-login-region-fields" class="settings-region-fields" hidden>
+                    <label class="checkbox-inline">
+                      <input id="settings-admin-login-region-allow-lan" type="checkbox">
+                      <span>允许局域网访问</span>
+                    </label>
+                    <p class="settings-hint">本机所有 IP 始终允许访问；勾选后，局域网内其他设备也不受登录区域限制。</p>
+                    <div class="settings-region-builder region-picker">
+                      <div id="settings-admin-login-region-group"></div>
+                      <div id="settings-admin-login-region-province"></div>
+                      <div id="settings-admin-login-region-city"></div>
+                      <button id="settings-admin-login-region-add" class="secondary" type="button">添加地区</button>
+                    </div>
+                    <div id="settings-admin-login-region-list" class="settings-region-list"></div>
+                    <p id="settings-admin-login-region-empty" class="settings-hint">未添加地区时不限制登录区域。</p>
+                  </div>
+                  <p id="settings-admin-login-region-message" class="form-message" aria-live="polite"></p>
+                </form>
+
                 <div class="settings-subsection">
                   <div class="settings-subsection-header">
                     <div>
@@ -3955,7 +4964,7 @@
               <div class="settings-panel-header">
                 <div>
                   <h2 id="geoip-settings-title">GeoIP 数据</h2>
-                  <p class="subtitle">缺失或过期时后台自动下载；未就绪时地区条件按拒绝处理，数据就绪后自动生效。</p>
+                  <p class="subtitle">缺失或过期时后台自动下载；未就绪时地区条件与登录区域限制按拒绝处理，数据就绪后自动生效。</p>
                 </div>
               </div>
               <div class="settings-info">
@@ -4528,6 +5537,33 @@
     </form>
   </dialog>
 
+  <dialog id="stats-rule-dialog" aria-labelledby="stats-rule-dialog-title">
+    <div class="dialog-header">
+      <h2 id="stats-rule-dialog-title">规则统计</h2>
+      <button id="stats-rule-dialog-close-button" class="close-button" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="dialog-body">
+      <div id="stats-rule-dialog-content" class="stats-page"></div>
+    </div>
+  </dialog>
+
+  <dialog id="stats-site-picker-dialog" aria-labelledby="stats-site-picker-dialog-title">
+    <div class="dialog-header">
+      <h2 id="stats-site-picker-dialog-title">选择显示站点</h2>
+      <button id="stats-site-picker-close-button" class="close-button" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="dialog-body">
+      <p id="stats-site-picker-hint" class="dialog-hint">勾选需要在当前图表中显示的数据项；“全部”为所有站点合计。</p>
+      <div id="stats-site-picker-options" class="stats-site-picker-options"></div>
+    </div>
+    <div class="dialog-footer">
+      <button id="stats-site-picker-select-all" class="secondary" type="button">全选</button>
+      <button id="stats-site-picker-clear" class="secondary" type="button">清空</button>
+      <button id="stats-site-picker-cancel" class="secondary" type="button">取消</button>
+      <button id="stats-site-picker-apply" class="primary" type="button">应用</button>
+    </div>
+  </dialog>
+
   <dialog id="confirm-dialog" role="alertdialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
     <div class="dialog-header">
       <h2 id="confirm-title">确认操作</h2>
@@ -4546,6 +5582,7 @@
   <div id="global-dropdown-menu" class="dropdown-menu" role="listbox" tabindex="-1" hidden></div>
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
 
+  <script src="/assets/chart.umd.js"></script>
   <script>
     const toastContainer = document.querySelector("#toast-container");
     const navItems = document.querySelectorAll(".nav-item");
@@ -4579,6 +5616,14 @@
     const ruleProtectionEmpty = document.querySelector("#rule-protection-empty");
     const protectionTooltip = document.querySelector("#protection-tooltip");
     const dropdownMenu = document.querySelector("#global-dropdown-menu");
+    const statsContent = document.querySelector("#stats-content");
+    const statsRangeBar = document.querySelector("#stats-range-bar");
+    const statsRangeButtons = document.querySelectorAll("[data-stats-range]");
+    const refreshStatsButton = document.querySelector("#refresh-stats-button");
+    const statsRuleDialog = document.querySelector("#stats-rule-dialog");
+    const statsRuleDialogTitle = document.querySelector("#stats-rule-dialog-title");
+    const statsRuleDialogContent = document.querySelector("#stats-rule-dialog-content");
+    const statsRuleDialogCloseButton = document.querySelector("#stats-rule-dialog-close-button");
 
     const recordList = document.querySelector("#record-list");
     const recordCount = document.querySelector("#record-count");
@@ -4824,6 +5869,17 @@
     const settingsAdminLoginBanList = document.querySelector("#settings-admin-login-ban-list");
     const settingsAdminLoginBanEmpty = document.querySelector("#settings-admin-login-ban-empty");
     const settingsAdminLoginProtectionMessage = document.querySelector("#settings-admin-login-protection-message");
+    const adminLoginRegionForm = document.querySelector("#admin-login-region-form");
+    const settingsAdminLoginRegionEnabled = document.querySelector("#settings-admin-login-region-enabled");
+    const settingsAdminLoginRegionFields = document.querySelector("#settings-admin-login-region-fields");
+    const settingsAdminLoginRegionAllowLAN = document.querySelector("#settings-admin-login-region-allow-lan");
+    const settingsAdminLoginRegionGroupMount = document.querySelector("#settings-admin-login-region-group");
+    const settingsAdminLoginRegionProvinceMount = document.querySelector("#settings-admin-login-region-province");
+    const settingsAdminLoginRegionCityMount = document.querySelector("#settings-admin-login-region-city");
+    const settingsAdminLoginRegionAddButton = document.querySelector("#settings-admin-login-region-add");
+    const settingsAdminLoginRegionList = document.querySelector("#settings-admin-login-region-list");
+    const settingsAdminLoginRegionEmpty = document.querySelector("#settings-admin-login-region-empty");
+    const settingsAdminLoginRegionMessage = document.querySelector("#settings-admin-login-region-message");
     const settingsGeoIPPath = document.querySelector("#settings-geoip-path");
     const settingsGeoIPState = document.querySelector("#settings-geoip-state");
     const settingsGeoIPVersion = document.querySelector("#settings-geoip-version");
@@ -4852,7 +5908,7 @@
     const accessAuthUserSubmitButton = document.querySelector("#accessauth-user-submit-button");
     const accessAuthUserCloseButton = document.querySelector("#accessauth-user-close-button");
 
-    const viewNames = ["reverseproxy", "rules", "records", "certificates", "ddns", "protection", "accessauth", "blacklist", "settings"];
+    const viewNames = ["reverseproxy", "rules", "stats", "records", "certificates", "ddns", "protection", "accessauth", "blacklist", "settings"];
     const MAX_VISIBLE_PROTECTION_NAMES = 2;
     const MAX_VISIBLE_RULE_MAPPINGS = 2;
     const RESULT_META = {
@@ -4922,7 +5978,7 @@
       { value: "SRV", label: "SRV" },
       { value: "CAA", label: "CAA" },
     ];
-    let activeView = "rules";
+    let activeView = "stats";
     let accessAuthUsers = [];
     let editingAccessAuthUserID = null;
     let barkTestState = "idle";
@@ -4997,6 +6053,11 @@
     let adminLoginProtectionSaving = false;
     let adminLoginProtectionSavePending = false;
     let adminLoginProtectionControlsDirty = false;
+    let currentAdminLoginRegionProtectionConfig = null;
+    let adminLoginRegionDraft = [];
+    let adminLoginRegionDropdowns = null;
+    let adminLoginRegionSaving = false;
+    let adminLoginRegionSavePending = false;
     let appInitialized = false;
     let blacklistReloading = false;
     let submittingBlacklist = false;
@@ -5951,10 +7012,136 @@
       updateAdminLoginProtectionFields();
     }
 
+    function normalizeAdminLoginRegionList(value) {
+      const regions = [];
+      const seen = new Set();
+      if (!Array.isArray(value)) {
+        return regions;
+      }
+      for (const item of value) {
+        const region = String(item || "").trim();
+        if (!region || seen.has(region)) {
+          continue;
+        }
+        seen.add(region);
+        regions.push(region);
+      }
+      return regions;
+    }
+
+    function storeAdminLoginRegionProtectionConfig(settings) {
+      const config = settings.admin_login_region_protection || {};
+      currentAdminLoginRegionProtectionConfig = {
+        enabled: Boolean(config.enabled),
+        allowed_regions: normalizeAdminLoginRegionList(config.allowed_regions),
+        allow_lan: config.allow_lan !== false,
+      };
+    }
+
+    function updateAdminLoginRegionFields() {
+      const enabled = settingsAdminLoginRegionEnabled.checked;
+      settingsAdminLoginRegionFields.hidden = !enabled;
+      if (enabled) {
+        ensureAdminLoginRegionPicker();
+      }
+    }
+
+    function ensureAdminLoginRegionPicker() {
+      if (adminLoginRegionDropdowns) {
+        return adminLoginRegionDropdowns;
+      }
+      const groupMount = settingsAdminLoginRegionGroupMount;
+      const provinceMount = settingsAdminLoginRegionProvinceMount;
+      const cityMount = settingsAdminLoginRegionCityMount;
+      const updateVisibility = () => {
+        const isChina = groupDropdown.value === "CN";
+        provinceMount.hidden = !isChina;
+        cityMount.hidden = !isChina;
+      };
+      const cityDropdown = createDropdown(cityMount, {
+        ariaLabel: "城市",
+      });
+      const provinceDropdown = createDropdown(provinceMount, {
+        ariaLabel: "省份",
+        onChange: () => {
+          populateCityDropdown(cityDropdown, provinceDropdown.value, "");
+        },
+      });
+      const groupDropdown = createDropdown(groupMount, {
+        ariaLabel: "大区",
+        options: REGION_GROUP_OPTIONS,
+        value: "CN",
+        onChange: () => {
+          updateVisibility();
+          if (groupDropdown.value === "CN") {
+            populateProvinceDropdown(provinceDropdown, provinceDropdown.value);
+            populateCityDropdown(cityDropdown, provinceDropdown.value, cityDropdown.value);
+          }
+        },
+      });
+      populateProvinceDropdown(provinceDropdown, "");
+      populateCityDropdown(cityDropdown, "", "");
+      updateVisibility();
+      adminLoginRegionDropdowns = {
+        group: groupDropdown,
+        province: provinceDropdown,
+        city: cityDropdown,
+      };
+      return adminLoginRegionDropdowns;
+    }
+
+    function readAdminLoginRegionSelection() {
+      const dropdowns = ensureAdminLoginRegionPicker();
+      const group = dropdowns.group.value;
+      if (group !== "CN") {
+        return group;
+      }
+      const province = dropdowns.province.value;
+      if (!province) {
+        return "CN";
+      }
+      const city = dropdowns.city.value;
+      return city ? `CN:${province}:${city}` : `CN:${province}`;
+    }
+
+    function renderAdminLoginRegionList() {
+      settingsAdminLoginRegionList.replaceChildren();
+      for (const region of adminLoginRegionDraft) {
+        const chip = document.createElement("span");
+        chip.className = "settings-region-chip";
+        const label = document.createElement("span");
+        label.textContent = regionConditionLabel(region);
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.setAttribute("aria-label", `移除地区 ${label.textContent}`);
+        removeButton.textContent = "×";
+        removeButton.addEventListener("click", () => {
+          adminLoginRegionDraft = adminLoginRegionDraft.filter((item) => item !== region);
+          renderAdminLoginRegionList();
+          setFormMessage(settingsAdminLoginRegionMessage, "");
+          saveAdminLoginRegionSettings();
+        });
+        chip.append(label, removeButton);
+        settingsAdminLoginRegionList.append(chip);
+      }
+      settingsAdminLoginRegionEmpty.hidden = adminLoginRegionDraft.length > 0;
+    }
+
+    function renderAdminLoginRegionSettings(settings) {
+      storeAdminLoginRegionProtectionConfig(settings);
+      const config = currentAdminLoginRegionProtectionConfig;
+      settingsAdminLoginRegionEnabled.checked = config.enabled;
+      settingsAdminLoginRegionAllowLAN.checked = config.allow_lan;
+      adminLoginRegionDraft = config.allowed_regions.slice();
+      updateAdminLoginRegionFields();
+      renderAdminLoginRegionList();
+    }
+
     function renderSettings(settings) {
       renderAdminPortSettings(settings);
       renderPasswordSettings(settings);
       renderAdminLoginProtectionSettings(settings);
+      renderAdminLoginRegionSettings(settings);
       settingsPersistentSessions.checked = Boolean(settings.persistent_sessions);
       renderGeoIPStatus(settings);
     }
@@ -6340,6 +7527,7 @@
         setFormMessage(settingsPasswordMessage, "");
         setFormMessage(settingsPersistentSessionsMessage, "");
         setFormMessage(settingsAdminLoginProtectionMessage, "");
+        setFormMessage(settingsAdminLoginRegionMessage, "");
         setFormMessage(geoIPMessage, "");
       } catch (error) {
         showToast(`加载配置失败：${error.message}`, "error");
@@ -6375,7 +7563,11 @@
       appShell.hidden = false;
       chinaRegionsReady = loadChinaRegions();
       await chinaRegionsReady;
-      const initialView = viewNames.includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : "rules";
+      const initialView = viewNames.includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : "stats";
+      if (initialView === "stats" && window.history.state?.view === "stats" && window.history.state.stats) {
+        applyStatsHistorySnapshot(window.history.state.stats);
+      }
+      window.history.replaceState(viewHistoryState(initialView), "", `#${initialView}`);
       await switchView(initialView, { updateHash: false });
     }
 
@@ -6392,10 +7584,2008 @@
       }
     }
 
+    const recentStatsState = {
+      forward: { data: null },
+      reverse: { siteID: null, data: null },
+    };
+
+    const statsState = {
+      range: "24h",
+      level: "overview",
+      siteID: null,
+      siteName: "",
+      ruleKey: "",
+      ruleName: "",
+      ruleKind: "",
+      requestSerial: 0,
+    };
+
+    const STATS_RANGE_LABELS = {
+      "1h": "最近 1 小时",
+      "24h": "最近 24 小时",
+      "7d": "最近 7 天",
+      "30d": "最近 30 天",
+      "90d": "最近 90 天",
+      "1y": "最近 1 年",
+    };
+
+    const STATS_LEVELS = ["overview", "reverse-proxy", "site", "forward", "rule"];
+
+    function statsHistorySnapshot() {
+      return {
+        range: statsState.range,
+        level: statsState.level,
+        siteID: statsState.siteID,
+        siteName: statsState.siteName,
+        ruleKey: statsState.ruleKey,
+        ruleName: statsState.ruleName,
+        ruleKind: statsState.ruleKind,
+      };
+    }
+
+    function applyStatsHistorySnapshot(snapshot) {
+      const value = snapshot && typeof snapshot === "object" ? snapshot : {};
+      statsState.range = Object.prototype.hasOwnProperty.call(STATS_RANGE_LABELS, value.range)
+        ? value.range
+        : "24h";
+      statsState.level = STATS_LEVELS.includes(value.level) ? value.level : "overview";
+      const siteID = Number(value.siteID);
+      statsState.siteID = Number.isInteger(siteID) && siteID > 0 ? siteID : null;
+      statsState.siteName = String(value.siteName || "");
+      statsState.ruleKey = String(value.ruleKey || "");
+      statsState.ruleName = String(value.ruleName || "");
+      statsState.ruleKind = String(value.ruleKind || "");
+    }
+
+    function viewHistoryState(view) {
+      return view === "stats"
+        ? { view, stats: statsHistorySnapshot() }
+        : { view };
+    }
+
+    function writeViewHistory(view, mode = "push") {
+      const method = mode === "replace" ? "replaceState" : "pushState";
+      window.history[method](viewHistoryState(view), "", `#${view}`);
+    }
+
+    function navigateToStatsLevel(level, details = {}) {
+      Object.assign(statsState, {
+        siteID: null,
+        siteName: "",
+        ruleKey: "",
+        ruleName: "",
+        ruleKind: "",
+      }, details, { level });
+      writeViewHistory("stats", "push");
+      refreshStatsView();
+    }
+
+    const STATS_PANEL_SIZES_STORAGE_KEY = "netedgemanager.stats.overviewPanelSizes";
+
+    function loadStatsPanelSizes() {
+      try {
+        const parsed = JSON.parse(window.localStorage.getItem(STATS_PANEL_SIZES_STORAGE_KEY) || "{}");
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          return {};
+        }
+        const sizes = {};
+        for (const key of ["total", "reverse_proxy", "forward"]) {
+          if (parsed[key] === "small" || parsed[key] === "large") {
+            sizes[key] = parsed[key];
+          }
+        }
+        return sizes;
+      } catch (error) {
+        return {};
+      }
+    }
+
+    function saveStatsPanelSizes(sizes) {
+      try {
+        window.localStorage.setItem(STATS_PANEL_SIZES_STORAGE_KEY, JSON.stringify(sizes));
+      } catch (error) {
+        // 本地存储不可用时仅保留本次页面内的状态。
+      }
+    }
+
+    function formatStatsNumber(value) {
+      const number = Number(value) || 0;
+      return Math.max(0, number).toLocaleString("zh-CN");
+    }
+
+    function formatStatsBytes(value) {
+      let number = Math.max(0, Number(value) || 0);
+      const units = ["B", "KB", "MB", "GB", "TB"];
+      let unitIndex = 0;
+      while (number >= 1024 && unitIndex < units.length - 1) {
+        number /= 1024;
+        unitIndex += 1;
+      }
+      if (unitIndex === 0) {
+        return `${Math.round(number)}B`;
+      }
+      return `${number >= 100 ? number.toFixed(0) : number.toFixed(1)}${units[unitIndex]}`;
+    }
+
+    function statsTotalTraffic(item) {
+      return Math.max(0, Number(item?.upload) || 0) + Math.max(0, Number(item?.download) || 0);
+    }
+
+    function formatStatsDuration(value) {
+      const ms = Math.max(0, Number(value) || 0);
+      if (ms <= 0) {
+        return "-";
+      }
+      if (ms < 1000) {
+        return `${Math.round(ms)}ms`;
+      }
+      return `${(ms / 1000).toFixed(2)}s`;
+    }
+
+    function formatStatsPercent(part, total) {
+      const denominator = Number(total) || 0;
+      if (denominator <= 0) {
+        return "-";
+      }
+      return `${((Math.max(0, Number(part) || 0) / denominator) * 100).toFixed(1)}%`;
+    }
+
+    function formatStatsClock(unixSeconds) {
+      const date = new Date((Number(unixSeconds) || 0) * 1000);
+      const pad = (value) => String(value).padStart(2, "0");
+      return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    }
+
+    function formatStatsAxisTime(unixSeconds, bucketSeconds, spanSeconds = 0) {
+      const date = new Date((Number(unixSeconds) || 0) * 1000);
+      const pad = (value) => String(value).padStart(2, "0");
+      const span = Number(spanSeconds) || 0;
+      if (span >= 365 * 24 * 3600) {
+        return `${date.getMonth() + 1}月`;
+      }
+      if (span >= 20 * 3600) {
+        if (span >= 14 * 24 * 3600 && bucketSeconds >= 3600) {
+          return `${date.getMonth() + 1}/${date.getDate()}`;
+        }
+        return `${date.getMonth() + 1}/${date.getDate()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      }
+      if (bucketSeconds <= 30) {
+        return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      }
+      return `${date.getMonth() + 1}/${date.getDate()} ${pad(date.getHours())}:00`;
+    }
+
+    function recentStatsForRule(kind, ruleKey, siteID) {
+      let data = null;
+      if (kind === "forward") {
+        data = recentStatsState.forward.data;
+      } else if (Number(recentStatsState.reverse.siteID) === Number(siteID)) {
+        data = recentStatsState.reverse.data;
+      }
+      return data?.rules?.[ruleKey] || null;
+    }
+
+    function recentStatsBucketStart(kind, siteID) {
+      if (kind === "forward") {
+        return Number(recentStatsState.forward.data?.bucket_start) || 0;
+      }
+      if (Number(recentStatsState.reverse.siteID) === Number(siteID)) {
+        return Number(recentStatsState.reverse.data?.bucket_start) || 0;
+      }
+      return 0;
+    }
+
+    function showRecentStatTooltip(trigger, kind, ruleKey, siteID) {
+      const stat = recentStatsForRule(kind, ruleKey, siteID);
+      const bucketStart = recentStatsBucketStart(kind, siteID);
+      const periodText = bucketStart > 0
+        ? `${formatStatsClock(bucketStart).slice(0, 5)}–${formatStatsClock(bucketStart + 30).slice(0, 5)}`
+        : "当前 30 秒";
+      const visits = Number(stat?.visits) || 0;
+      const title = `近 30 秒（${periodText}）· ${formatStatsNumber(visits)} 次 · ${formatStatsBytes(statsTotalTraffic(stat))}`;
+      const entries = (Array.isArray(stat?.top_ips) ? stat.top_ips : []).slice(0, 3).map((item) => ({
+        name: item.ip || "未知 IP",
+        meta: `${formatStatsNumber(item.visits)}次 · ${formatStatsBytes(statsTotalTraffic(item))}`,
+      }));
+      if (entries.length === 0) {
+        entries.push({ name: "暂无访问明细", meta: "" });
+      }
+      showProtectionTooltip(trigger, title, entries);
+    }
+
+    function createRecentStatCell(kind, siteID, ruleKey) {
+      const cell = document.createElement("td");
+      cell.className = "recent-stat-cell";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "recent-stat-button is-empty";
+      button.textContent = "0 次";
+      if (!ruleKey) {
+        button.disabled = true;
+        button.textContent = "—";
+        cell.append(button);
+        return cell;
+      }
+      button.dataset.recentKind = kind;
+      button.dataset.recentRuleKey = ruleKey;
+      if (siteID != null) {
+        button.dataset.recentSiteId = String(siteID);
+      }
+      button.addEventListener("mouseenter", () => showRecentStatTooltip(button, kind, ruleKey, siteID));
+      button.addEventListener("mouseleave", hideProtectionTooltip);
+      button.addEventListener("focus", () => showRecentStatTooltip(button, kind, ruleKey, siteID));
+      button.addEventListener("blur", hideProtectionTooltip);
+      button.addEventListener("click", () => {
+        hideProtectionTooltip();
+        openStatsRuleDialog(ruleKey, "规则统计");
+      });
+      const stat = recentStatsForRule(kind, ruleKey, siteID);
+      const visits = Number(stat?.visits) || 0;
+      button.textContent = `${formatStatsNumber(visits)} 次`;
+      button.classList.toggle("is-empty", visits === 0);
+      cell.append(button);
+      return cell;
+    }
+
+    function updateRecentStatCells(kind, siteID) {
+      document.querySelectorAll(`[data-recent-kind="${kind}"]`).forEach((button) => {
+        if (kind === "reverse_proxy" && Number(button.dataset.recentSiteId) !== Number(siteID)) {
+          return;
+        }
+        const stat = recentStatsForRule(kind, button.dataset.recentRuleKey, siteID);
+        const visits = Number(stat?.visits) || 0;
+        button.textContent = `${formatStatsNumber(visits)} 次`;
+        button.classList.toggle("is-empty", visits === 0);
+      });
+    }
+
+    async function refreshForwardRecent30s() {
+      try {
+        const data = await request("/api/stats/recent30s?kind=forward");
+        recentStatsState.forward.data = data;
+        updateRecentStatCells("forward", null);
+      } catch (error) {
+        // 统计服务未启用时保持列表原有显示，不打断规则管理。
+      }
+    }
+
+    async function refreshReverseProxyRecent30s(siteID) {
+      if (!siteID) {
+        return;
+      }
+      try {
+        const data = await request(`/api/stats/recent30s?kind=reverse_proxy&site_id=${encodeURIComponent(siteID)}`);
+        recentStatsState.reverse = { siteID: Number(siteID), data };
+        updateRecentStatCells("reverse_proxy", siteID);
+      } catch (error) {
+        // 统计服务暂不可用时保留列表。
+      }
+    }
+
+    function refreshVisibleRecentStats() {
+      if (activeView === "rules") {
+        refreshForwardRecent30s();
+      } else if (activeView === "reverseproxy" && selectedReverseProxyID) {
+        refreshReverseProxyRecent30s(selectedReverseProxyID);
+      }
+    }
+
+    function createStatsElement(tag, className, text) {
+      const element = document.createElement(tag);
+      if (className) {
+        element.className = className;
+      }
+      if (text !== undefined) {
+        element.textContent = text;
+      }
+      return element;
+    }
+
+    function appendStatsKpis(container, items) {
+      const grid = createStatsElement("div", "stats-kpi-grid");
+      for (const item of items) {
+        const card = createStatsElement("div", "stats-kpi");
+        card.append(
+          createStatsElement("span", "stats-kpi-label", item.label),
+          createStatsElement("span", `stats-kpi-value${item.small ? " is-small" : ""}`, item.value)
+        );
+        if (item.sub) {
+          card.append(createStatsElement("span", "stats-kpi-sub", item.sub));
+        }
+        grid.append(card);
+      }
+      container.append(grid);
+      return grid;
+    }
+
+    function createStatsPanel(title, hint, options = {}) {
+      const panel = createStatsElement("section", "stats-panel");
+      const heading = createStatsElement("div", "stats-panel-heading");
+      heading.append(createStatsElement("h3", "stats-panel-title", title));
+      if (options.chartSizeToggle) {
+        const toggle = createStatsElement("button", "stats-chart-size-toggle");
+        toggle.type = "button";
+        const expandIcon = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+        const collapseIcon = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+        const updateButtons = (grid) => {
+          const isLarge = grid.classList.contains("is-large");
+          for (const button of grid.querySelectorAll(".stats-chart-size-toggle")) {
+            const label = isLarge ? "切换为小图" : "切换为大图";
+            button.title = label;
+            button.setAttribute("aria-label", label);
+            button.innerHTML = isLarge ? collapseIcon : expandIcon;
+          }
+        };
+        toggle.title = "切换为大图";
+        toggle.setAttribute("aria-label", "切换为大图");
+        toggle.innerHTML = expandIcon;
+        toggle.addEventListener("click", () => {
+          const grid = panel.closest(".stats-panel-grid");
+          if (!grid) {
+            return;
+          }
+          grid.classList.toggle("is-large");
+          updateButtons(grid);
+          const isLarge = grid.classList.contains("is-large");
+          for (const chartPanel of grid.querySelectorAll(".stats-panel")) {
+            if (typeof chartPanel._redrawChart === "function") {
+              chartPanel._redrawChart(isLarge);
+            }
+          }
+        });
+        heading.append(toggle);
+      }
+      panel.append(heading);
+      if (hint) {
+        panel.append(createStatsElement("p", "stats-panel-hint", hint));
+      }
+      return panel;
+    }
+
+    function smoothStatsSeriesValues(values) {
+      const count = values.length;
+      if (count < 5) {
+        return { smoothed: values.slice(), outliers: [] };
+      }
+      const radius = Math.max(4, Math.min(18, Math.round(count * 0.06)));
+      const medianRadius = Math.max(2, Math.round(radius * 0.55));
+      const medians = new Array(count);
+      for (let index = 0; index < count; index += 1) {
+        const windowValues = values.slice(Math.max(0, index - medianRadius), Math.min(count, index + medianRadius + 1)).sort((left, right) => left - right);
+        const middle = Math.floor(windowValues.length / 2);
+        medians[index] = windowValues.length % 2 === 1
+          ? windowValues[middle]
+          : (windowValues[middle - 1] + windowValues[middle]) / 2;
+      }
+      const sigma = Math.max(1.5, radius / 2);
+      let baseline = medians.slice();
+      for (let pass = 0; pass < 2; pass += 1) {
+        const next = new Array(count);
+        for (let index = 0; index < count; index += 1) {
+          let weighted = 0;
+          let weights = 0;
+          for (let neighbor = Math.max(0, index - radius); neighbor <= Math.min(count - 1, index + radius); neighbor += 1) {
+            const distance = neighbor - index;
+            const weight = Math.exp(-(distance * distance) / (2 * sigma * sigma));
+            weighted += baseline[neighbor] * weight;
+            weights += weight;
+          }
+          next[index] = weights > 0 ? weighted / weights : baseline[index];
+        }
+        baseline = next;
+      }
+      const residualScale = values.map((value, index) => Math.abs(value - baseline[index])).sort((left, right) => left - right);
+      const mad = residualScale[Math.floor(residualScale.length / 2)] || 0;
+      const noiseFloor = Math.max(1.5, mad * 1.4826 * 2.5);
+      const smoothed = new Array(count);
+      const anchored = new Array(count).fill(false);
+      for (let index = 0; index < count; index += 1) {
+        const value = values[index];
+        const base = Math.max(0, baseline[index]);
+        const peakDelta = value - base;
+        const dipDelta = base - value;
+        const peakThreshold = Math.max(noiseFloor, base * 0.5, 3);
+        const dipThreshold = Math.max(noiseFloor * 2, base * 0.8, 6);
+        const previous = index > 0 ? values[index - 1] : value;
+        const next = index < count - 1 ? values[index + 1] : value;
+        const isLocalPeak = value >= previous && value >= next;
+        const isLocalDip = value <= previous && value <= next;
+        const keepPeak = value > 0 && peakDelta > peakThreshold && isLocalPeak;
+        const keepDip = (base >= 3 || value === 0) && dipDelta > dipThreshold && isLocalDip;
+        anchored[index] = keepPeak || keepDip;
+        smoothed[index] = anchored[index] ? value : base;
+      }
+      // 高峰/低谷保留原始锚点，并分别向外形成不叠加的钟形过渡带。
+      const detailRadius = Math.max(4, Math.min(64, Math.round(count * 0.02)));
+      const peakLift = new Array(count).fill(0);
+      const dipDrop = new Array(count).fill(0);
+      const spreadRadius = detailRadius;
+      for (let anchor = 0; anchor < count; anchor += 1) {
+        if (!anchored[anchor]) {
+          continue;
+        }
+        const baseValue = Math.max(0, baseline[anchor]);
+        const lift = Math.max(0, values[anchor] - baseValue);
+        const drop = Math.max(0, baseValue - values[anchor]);
+        if (lift <= 0 && drop <= 0) {
+          continue;
+        }
+        for (let index = Math.max(0, anchor - spreadRadius); index <= Math.min(count - 1, anchor + spreadRadius); index += 1) {
+          if (anchored[index]) {
+            continue;
+          }
+          const weight = 0.5 * (1 + Math.cos(Math.PI * Math.abs(index - anchor) / spreadRadius));
+          if (lift > 0) {
+            peakLift[index] = Math.max(peakLift[index], lift * weight);
+          }
+          if (drop > 0) {
+            dipDrop[index] = Math.max(dipDrop[index], drop * weight);
+          }
+        }
+      }
+      const envelopeStrength = 0.85;
+      for (let index = 0; index < count; index += 1) {
+        smoothed[index] = anchored[index]
+          ? values[index]
+          : Math.max(0, Math.max(0, baseline[index]) + peakLift[index] * envelopeStrength - dipDrop[index] * envelopeStrength);
+      }
+      return { smoothed, outliers: [] };
+    }
+
+    function disposeStatsCharts(root) {
+      if (!root || typeof Chart === "undefined") {
+        return;
+      }
+      for (const canvas of root.querySelectorAll("canvas")) {
+        const chart = Chart.getChart(canvas);
+        if (chart) {
+          chart.destroy();
+        }
+      }
+    }
+
+    function createStatsLineChart(points, seriesList, options = {}) {
+      const compact = Boolean(options.compact);
+      const large = Boolean(options.large) && !compact;
+      const from = Number(options.from) || 0;
+      const to = Number(options.to) || from + 1;
+      const span = Math.max(1, to - from);
+      const formatY = options.formatY || ((value) => formatStatsNumber(value));
+      const bucketSeconds = Number(options.bucketSeconds) || 30;
+      const safePoints = Array.isArray(points) ? points : [];
+      const seriesData = seriesList.map((series) => {
+        const sourcePoints = Array.isArray(series.points) ? series.points : safePoints;
+        const rawValues = sourcePoints.map((point) => Math.max(0, Number(Array.isArray(series.points) ? point.value : point[series.key]) || 0));
+        const smoothedValues = smoothStatsSeriesValues(rawValues).smoothed;
+        return { series, sourcePoints, rawValues, smoothedValues };
+      });
+      const visibleSeries = seriesData.filter((item) => item.rawValues.some((value) => value > 0));
+      const hasDrawablePoints = visibleSeries.some((item) => item.sourcePoints.length > 0);
+      const wrapper = createStatsElement("div", `stats-chart-canvas-wrap${compact ? " is-compact" : ""}${large ? " is-large" : ""}`);
+      const canvas = document.createElement("canvas");
+      canvas.setAttribute("role", "img");
+      canvas.setAttribute("aria-label", "统计趋势图");
+      wrapper.append(canvas);
+      const placeholder = options.placeholder || "暂无数据";
+      if (!hasDrawablePoints) {
+        wrapper.append(createStatsElement("div", "stats-chart-canvas-empty", placeholder));
+      }
+      if (typeof Chart === "undefined") {
+        wrapper.append(createStatsElement("div", "stats-chart-canvas-empty", "图表组件加载失败"));
+        return wrapper;
+      }
+      const datasets = (hasDrawablePoints ? visibleSeries : []).map((item) => ({
+        label: item.series.label,
+        data: item.sourcePoints.map((point, index) => ({
+          x: Number(point.started_at) * 1000,
+          y: Number(item.smoothedValues[index]) || 0,
+        })),
+        borderColor: item.series.color,
+        backgroundColor: item.series.color,
+        borderWidth: item.series.width || (compact ? 1.4 : (large ? 1.9 : 1.6)),
+        pointRadius: item.sourcePoints.length === 1 ? (compact ? 2.5 : 3.2) : 0,
+        pointHoverRadius: 4,
+        tension: 0.2,
+        fill: false,
+        spanGaps: true,
+      }));
+      const integerTicks = options.formatY === formatStatsNumber;
+      const axisFontSize = compact ? 10 : (large ? 12 : 11);
+      const chart = new Chart(canvas.getContext("2d"), {
+        type: "line",
+        data: { datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          interaction: { mode: "nearest", intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title(items) {
+                  const value = items?.[0]?.parsed?.x;
+                  return value === undefined ? "" : formatStatsAxisTime(Number(value) / 1000, bucketSeconds, span);
+                },
+                label(context) {
+                  return `${context.dataset.label}: ${formatY(context.parsed.y)}`;
+                },
+              },
+            },
+          },
+          scales: {
+            x: {
+              type: "linear",
+              min: from * 1000,
+              max: to * 1000,
+              grid: { display: large, color: "#f1f5f9", drawTicks: false },
+              border: { display: true, color: "#e2e8f0" },
+              ticks: {
+                display: true,
+                maxTicksLimit: compact ? 2 : (large ? 7 : 5),
+                maxRotation: 0,
+                minRotation: 0,
+                color: "#64748b",
+                font: { size: axisFontSize },
+                callback(value) {
+                  return formatStatsAxisTime(Number(value) / 1000, bucketSeconds, span);
+                },
+              },
+            },
+            y: {
+              beginAtZero: true,
+              grid: { display: true, color: "#eef2f7", drawTicks: false },
+              border: { display: false },
+              ticks: {
+                display: !compact,
+                maxTicksLimit: compact ? 2 : (large ? 6 : 5),
+                precision: integerTicks ? 0 : undefined,
+                color: "#64748b",
+                font: { size: axisFontSize },
+                callback(value) {
+                  return formatY(Number(value));
+                },
+              },
+            },
+          },
+        },
+      });
+      wrapper._statsChart = chart;
+      return wrapper;
+    }
+
+    const STATS_DISTRIBUTION_COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#f43f5e", "#8b5cf6", "#06b6d4", "#fb923c", "#14b8a6", "#ec4899", "#84cc16"];
+
+    function statsStatusCodeColor(name) {
+      const code = Number(name) || 0;
+      if (code >= 500) return "#f43f5e";
+      if (code >= 400) return "#fb923c";
+      if (code >= 300) return "#f59e0b";
+      if (code >= 200) return "#10b981";
+      return "#94a3b8";
+    }
+
+    function createStatsDonutChart(items, options = {}) {
+      const limit = Number(options.limit) || 5;
+      const source = (Array.isArray(items) ? items : [])
+        .map((item) => ({
+          name: String(item?.name ?? ""),
+          value: Math.max(0, Number(item?.value ?? item?.visits) || 0),
+          color: item?.color || "",
+        }))
+        .filter((item) => item.value > 0);
+      if (!options.preserveOrder) {
+        source.sort((left, right) => right.value - left.value);
+      }
+      if (source.length === 0) {
+        return createStatsElement("p", "stats-empty", options.emptyText || "暂无数据");
+      }
+      let slices = source;
+      if (source.length > limit) {
+        const head = source.slice(0, limit);
+        const rest = source.slice(limit).reduce((sum, item) => sum + item.value, 0);
+        head.push({ name: "其他", value: rest, color: "#94a3b8" });
+        slices = head;
+      }
+      slices = slices.map((item, index) => ({
+        ...item,
+        color: item.color || (typeof options.colorForName === "function" ? options.colorForName(item.name) : "") || STATS_DISTRIBUTION_COLORS[index % STATS_DISTRIBUTION_COLORS.length],
+      }));
+      const total = slices.reduce((sum, item) => sum + item.value, 0);
+      const wrapper = createStatsElement("div", "stats-donut-layout");
+      const canvasWrap = createStatsElement("div", "stats-donut-canvas-wrap");
+      const canvas = document.createElement("canvas");
+      canvas.setAttribute("role", "img");
+      canvas.setAttribute("aria-label", options.ariaLabel || "分布环形图");
+      canvasWrap.append(canvas);
+      wrapper.append(canvasWrap);
+      const legend = createStatsElement("div", "stats-donut-legend");
+      for (const item of slices) {
+        const row = createStatsElement("div", "stats-donut-legend-item");
+        const dot = createStatsElement("span", "stats-donut-legend-dot");
+        dot.style.background = item.color;
+        const name = createStatsElement("span", "stats-donut-legend-name", item.name);
+        name.title = item.name;
+        const percentage = total > 0 ? ((item.value / total) * 100).toFixed(1) : "0.0";
+        const value = createStatsElement("span", "stats-donut-legend-value", `${formatStatsNumber(item.value)} · ${percentage}%`);
+        row.append(dot, name, value);
+        legend.append(row);
+      }
+      wrapper.append(legend);
+      if (typeof Chart === "undefined") {
+        wrapper.append(createStatsElement("p", "stats-empty", "图表组件加载失败"));
+        return wrapper;
+      }
+      const chart = new Chart(canvas.getContext("2d"), {
+        type: "doughnut",
+        data: {
+          labels: slices.map((item) => item.name),
+          datasets: [{
+            data: slices.map((item) => item.value),
+            backgroundColor: slices.map((item) => item.color),
+            borderColor: "#ffffff",
+            borderWidth: 2,
+            hoverOffset: 4,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          cutout: "62%",
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label(context) {
+                  const value = Number(context.raw) || 0;
+                  const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : "0.0";
+                  return `${context.label}: ${formatStatsNumber(value)} (${percentage}%)`;
+                },
+              },
+            },
+          },
+        },
+      });
+      canvasWrap._statsChart = chart;
+      return wrapper;
+    }
+
+    function createStatsDonutPanel(title, hint, items, options = {}) {
+      const panel = createStatsPanel(title, hint);
+      panel.append(createStatsDonutChart(items, options));
+      return panel;
+    }
+
+    function appendStatsChart(panel, points, seriesList, options) {
+      options = options || {};
+      const legend = createStatsElement("div", "stats-chart-legend");
+      for (const series of seriesList) {
+        const item = createStatsElement("span", "stats-legend-item");
+        const swatch = createStatsElement("span", "stats-legend-swatch");
+        swatch.style.background = series.color;
+        item.append(swatch, document.createTextNode(series.label));
+        legend.append(item);
+      }
+      panel.append(legend);
+      const chartHost = createStatsElement("div", "stats-chart-host");
+      panel.append(chartHost);
+      const render = (large = false) => {
+        disposeStatsCharts(chartHost);
+        chartHost.replaceChildren();
+        chartHost.append(createStatsLineChart(points, seriesList, { ...options, large }));
+      };
+      panel._redrawChart = render;
+      render(Boolean(options.large));
+    }
+
+    function appendStatsRankList(container, items, options = {}) {
+      if (!Array.isArray(items) || items.length === 0) {
+        container.append(createStatsElement("p", "stats-empty", options.emptyText || "暂无数据"));
+        return;
+      }
+      const list = createStatsElement("ul", "stats-rank-list");
+      const maxValue = Math.max(...items.map((item) => Number(item.visits) || 0), 1);
+      for (const item of items.slice(0, options.limit || 10)) {
+        const row = createStatsElement("li", "stats-rank-item");
+        const head = createStatsElement("div", "stats-rank-head");
+        const name = createStatsElement("span", "stats-rank-name", options.nameFormatter ? options.nameFormatter(item.name) : (item.name || "-"));
+        name.title = name.textContent;
+        head.append(name, createStatsElement("span", "stats-rank-value", `${formatStatsNumber(item.visits)} 次`));
+        const bar = createStatsElement("div", "stats-rank-bar");
+        const fill = document.createElement("span");
+        fill.style.width = `${Math.max(3, ((Number(item.visits) || 0) / maxValue) * 100)}%`;
+        if (options.color) {
+          fill.style.background = options.color;
+        }
+        bar.append(fill);
+        row.append(head, bar);
+        list.append(row);
+      }
+      container.append(list);
+    }
+
+    function statsKindLabel(kind) {
+      return kind === "reverse_proxy" ? "反向代理" : "流量转发";
+    }
+
+    function statsRuleShortLabel(ruleName, fallback = "") {
+      const name = String(ruleName || "").trim();
+      if (!name) {
+        return fallback;
+      }
+      const index = name.lastIndexOf(" / ");
+      return index >= 0 ? (name.slice(index + 3).trim() || fallback) : name;
+    }
+
+    function createStatsBreadcrumb(items) {
+      const nav = createStatsElement("nav", "stats-breadcrumb");
+      nav.setAttribute("aria-label", "统计路径");
+      items.forEach((item, index) => {
+        if (index > 0) {
+          nav.append(createStatsElement("span", "", "/"));
+        }
+        if (item.action && index < items.length - 1) {
+          const button = createStatsElement("button", "", item.label);
+          button.type = "button";
+          button.addEventListener("click", item.action);
+          nav.append(button);
+        } else {
+          nav.append(createStatsElement("span", index === items.length - 1 ? "stats-crumb-current" : "", item.label));
+        }
+      });
+      return nav;
+    }
+
+    function updateStatsRangeButtons() {
+      statsRangeButtons.forEach((button) => {
+        button.classList.toggle("is-active", button.dataset.statsRange === statsState.range);
+      });
+    }
+
+    function statsRangeQuery() {
+      return `range=${encodeURIComponent(statsState.range)}`;
+    }
+
+    function statsAutoBucketSeconds() {
+      return statsState.range === "1h" || statsState.range === "24h" ? 30 : 3600;
+    }
+
+    function createStatsErrorPlaceholder(message) {
+      return createStatsElement("p", "stats-empty", message);
+    }
+
+    function addStatsMetricTotals(target, source) {
+      for (const key of [
+        "visits",
+        "success",
+        "client_error",
+        "server_error",
+        "blocked",
+        "not_found",
+        "upload",
+        "download",
+        "duration_sum_ms",
+      ]) {
+        target[key] += Number(source[key]) || 0;
+      }
+      target.duration_max_ms = Math.max(Number(target.duration_max_ms) || 0, Number(source.duration_max_ms) || 0);
+      target.concurrent_peak = Math.max(Number(target.concurrent_peak) || 0, Number(source.concurrent_peak) || 0);
+      target.p95_ms = Math.max(Number(target.p95_ms) || 0, Number(source.p95_ms) || 0);
+      return target;
+    }
+
+    function createStatsSummaryKpis(stat, kind, compact = false) {
+      const visits = Number(stat?.visits) || 0;
+      const isReverseProxy = kind === "reverse_proxy";
+      const visitLabel = kind === "total" ? "访问 / 连接" : (isReverseProxy ? "请求量" : "连接量");
+      const items = [
+        { label: visitLabel, value: formatStatsNumber(visits) },
+        {
+          label: "成功率",
+          value: formatStatsPercent(stat?.success, visits),
+          sub: `成功 ${formatStatsNumber(stat?.success)} 次`,
+        },
+        { label: "失败", value: formatStatsNumber(stat?.server_error) },
+        { label: "被拒绝", value: formatStatsNumber(stat?.blocked) },
+        {
+          label: "总数据量",
+          value: formatStatsBytes(statsTotalTraffic(stat)),
+          small: true,
+          sub: `上传 ${formatStatsBytes(stat?.upload)} · 下载 ${formatStatsBytes(stat?.download)}`,
+        },
+      ];
+      if (!compact) {
+        return items;
+      }
+      return items.map((item) => {
+        const { sub, ...rest } = item;
+        return rest;
+      });
+    }
+
+    function mergeStatsTotalSeries(summary) {
+      const map = new Map();
+      for (const list of [summary?.reverse_proxy_series, summary?.forward_series]) {
+        for (const point of Array.isArray(list) ? list : []) {
+          const item = map.get(point.started_at) || { started_at: point.started_at, visits: 0, upload: 0, download: 0 };
+          item.visits += Number(point.visits) || 0;
+          item.upload += Number(point.upload) || 0;
+          item.download += Number(point.download) || 0;
+          map.set(point.started_at, item);
+        }
+      }
+      return Array.from(map.values()).sort((left, right) => left.started_at - right.started_at);
+    }
+
+    function createSmallStatsCharts(blockDef, from, to) {
+      const series = Array.isArray(blockDef.series) ? blockDef.series : [];
+      const trafficSeries = series.map((point) => ({
+        started_at: point.started_at,
+        total_data: statsTotalTraffic(point),
+      }));
+      const grid = createStatsElement("div", "stats-mini-chart-grid");
+      const visitsChart = createStatsElement("div", "stats-mini-chart");
+      visitsChart.append(createStatsElement("span", "stats-mini-chart-title", "访问量"));
+      visitsChart.append(createStatsLineChart(
+        series,
+        [{ key: "visits", label: blockDef.visitSeriesLabel, color: "#3b82f6" }],
+        { from, to, bucketSeconds: statsAutoBucketSeconds(), formatY: formatStatsNumber, compact: true, placeholder: "暂无数据" }
+      ));
+      const trafficChart = createStatsElement("div", "stats-mini-chart");
+      trafficChart.append(createStatsElement("span", "stats-mini-chart-title", "数据量"));
+      trafficChart.append(createStatsLineChart(
+        trafficSeries,
+        [{ key: "total_data", label: "数据量", color: "#10b981" }],
+        { from, to, bucketSeconds: statsAutoBucketSeconds(), formatY: formatStatsBytes, compact: true, placeholder: "暂无数据" }
+      ));
+      grid.append(visitsChart, trafficChart);
+      return grid;
+    }
+
+    function createStatsTrendGrid(series, from, to, options = {}) {
+      const safeSeries = Array.isArray(series) ? series : [];
+      from = Number(from) || 0;
+      to = Number(to) || from + 1;
+      const bucketSeconds = statsAutoBucketSeconds();
+      const grid = createStatsElement("div", "stats-panel-grid");
+      const requestPanel = createStatsPanel(options.requestTitle || "请求趋势", "平稳段收拢为趋势线，明显高峰与骤降保持原值", { chartSizeToggle: true });
+      appendStatsChart(
+        requestPanel,
+        safeSeries,
+        [{ key: "visits", label: options.requestLabel || "请求 / 连接数", color: "#3b82f6" }],
+        { from, to, bucketSeconds, formatY: formatStatsNumber }
+      );
+      const trafficPanel = createStatsPanel("数据量趋势", "平稳段收拢为趋势线，明显高峰与骤降保持原值", { chartSizeToggle: true });
+      appendStatsChart(
+        trafficPanel,
+        safeSeries,
+        [
+          { key: "upload", label: "上传", color: "#3b82f6" },
+          { key: "download", label: "下载", color: "#10b981" },
+        ],
+        { from, to, bucketSeconds, formatY: formatStatsBytes }
+      );
+      grid.append(requestPanel, trafficPanel);
+      return grid;
+    }
+
+    function appendStatsListCharts(container, data, options = {}) {
+      container.append(createStatsTrendGrid(data?.series, data?.from, data?.to, options));
+    }
+
+    const STATS_INLINE_SITE_LIMIT = 4;
+
+    function openStatsSitePickerDialog(options = {}) {
+      const dialog = document.querySelector("#stats-site-picker-dialog");
+      if (!dialog) {
+        return;
+      }
+      const title = dialog.querySelector("#stats-site-picker-dialog-title");
+      const hint = dialog.querySelector("#stats-site-picker-hint");
+      const optionsHost = dialog.querySelector("#stats-site-picker-options");
+      title.textContent = options.title || "选择显示站点";
+      hint.textContent = options.hint || "勾选需要在当前图表中显示的数据项；“全部”为所有站点合计。";
+      optionsHost.replaceChildren();
+      const draft = new Set(Array.from(options.selected || []));
+      const siteDefs = Array.isArray(options.siteDefs) ? options.siteDefs : [];
+      for (const def of siteDefs) {
+        const label = createStatsElement("label", "stats-site-picker-option");
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = draft.has(def.siteID);
+        checkbox.addEventListener("change", () => {
+          if (checkbox.checked) {
+            draft.add(def.siteID);
+          } else {
+            draft.delete(def.siteID);
+          }
+        });
+        const swatch = createStatsElement("span", "stats-legend-swatch");
+        swatch.style.background = def.color;
+        label.append(checkbox, swatch, document.createTextNode(def.name));
+        optionsHost.append(label);
+      }
+      const setAll = (checked) => {
+        const checkboxes = optionsHost.querySelectorAll('input[type="checkbox"]');
+        checkboxes.forEach((checkbox, index) => {
+          checkbox.checked = checked;
+          const def = siteDefs[index];
+          if (!def) {
+            return;
+          }
+          if (checked) {
+            draft.add(def.siteID);
+          } else {
+            draft.delete(def.siteID);
+          }
+        });
+      };
+      const close = () => dialog.close();
+      dialog.querySelector("#stats-site-picker-close-button").onclick = close;
+      dialog.querySelector("#stats-site-picker-cancel").onclick = close;
+      dialog.querySelector("#stats-site-picker-select-all").onclick = () => setAll(true);
+      dialog.querySelector("#stats-site-picker-clear").onclick = () => setAll(false);
+      dialog.querySelector("#stats-site-picker-apply").onclick = () => {
+        if (typeof options.onApply === "function") {
+          options.onApply(new Set(draft));
+        }
+        close();
+      };
+      dialog.onclick = (event) => {
+        if (event.target === dialog) {
+          close();
+        }
+      };
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    }
+
+    function sumSiteSeriesPoints(siteDefs, metricKey) {
+      const totals = new Map();
+      for (const def of siteDefs) {
+        for (const point of Array.isArray(def[metricKey]) ? def[metricKey] : []) {
+          const startedAt = Number(point.started_at) || 0;
+          const item = totals.get(startedAt) || { started_at: startedAt, value: 0 };
+          item.value += Math.max(0, Number(point.value) || 0);
+          totals.set(startedAt, item);
+        }
+      }
+      return Array.from(totals.values()).sort((left, right) => left.started_at - right.started_at);
+    }
+
+    function createSiteComparisonChartPanel(options) {
+      const {
+        siteDefs,
+        selected,
+        from,
+        to,
+        metricKey,
+        keyPrefix,
+        title,
+        hint,
+        formatY,
+      } = options;
+      const panel = createStatsPanel(title, hint, { chartSizeToggle: true });
+      const controlHost = createStatsElement("div", "stats-chart-site-control");
+      const chartHost = createStatsElement("div", "stats-chart-host");
+      panel.append(controlHost, chartHost);
+      const allDef = {
+        siteID: "all",
+        name: "全部",
+        color: "#6366f1",
+        width: 2.2,
+        isAll: true,
+        requestPoints: sumSiteSeriesPoints(siteDefs, "requestPoints"),
+        trafficPoints: sumSiteSeriesPoints(siteDefs, "trafficPoints"),
+      };
+      const dataDefs = [allDef, ...siteDefs];
+      let chartLarge = false;
+      const render = () => {
+        disposeStatsCharts(chartHost);
+        controlHost.replaceChildren();
+        chartHost.replaceChildren();
+        if (siteDefs.length <= STATS_INLINE_SITE_LIMIT) {
+          const legend = createStatsElement("div", "stats-chart-inline-legend");
+          for (const def of dataDefs) {
+            const active = selected.has(def.siteID);
+            const toggle = createStatsElement("button", `stats-site-toggle${def.isAll ? " stats-site-toggle-all" : ""}${active ? " is-active" : ""}`);
+            toggle.type = "button";
+            toggle.setAttribute("aria-pressed", active ? "true" : "false");
+            const swatch = createStatsElement("span", "stats-legend-swatch");
+            swatch.style.background = def.color;
+            toggle.append(swatch, document.createTextNode(def.name));
+            toggle.addEventListener("click", () => {
+              if (selected.has(def.siteID)) {
+                selected.delete(def.siteID);
+              } else {
+                selected.add(def.siteID);
+              }
+              render();
+            });
+            legend.append(toggle);
+          }
+          controlHost.append(legend);
+        } else {
+          const button = createStatsElement("button", "stats-site-select-button", `选择数据项 · 已显示 ${selected.size}/${dataDefs.length}`);
+          button.type = "button";
+          button.addEventListener("click", () => {
+            openStatsSitePickerDialog({
+              title: `${title} · 选择显示数据项`,
+              hint: "勾选需要在这张图中显示的数据项，只影响当前这张图；“全部”为所有站点合计。",
+              siteDefs: dataDefs,
+              selected,
+              onApply: (nextSelected) => {
+                selected.clear();
+                nextSelected.forEach((id) => selected.add(id));
+                render();
+              },
+            });
+          });
+          controlHost.append(button);
+        }
+        const activeDefs = dataDefs.filter((def) => selected.has(def.siteID));
+        if (activeDefs.length === 0) {
+          chartHost.append(createStatsLineChart([], [], { from, to, bucketSeconds: statsAutoBucketSeconds(), formatY, large: chartLarge, placeholder: "请选择要显示的数据项" }));
+          return;
+        }
+        const seriesList = activeDefs.map((def) => ({
+          key: `${keyPrefix}_${def.siteID}`,
+          label: def.name,
+          color: def.color,
+          width: def.width,
+          points: def[metricKey] || [],
+        }));
+        const hasPoints = activeDefs.some((def) => (def[metricKey] || []).length > 0);
+        chartHost.append(createStatsLineChart([], seriesList, {
+          from,
+          to,
+          bucketSeconds: statsAutoBucketSeconds(),
+          formatY,
+          large: chartLarge,
+          placeholder: hasPoints ? "" : "该时间段暂无数据",
+        }));
+      };
+      panel._redrawChart = (large) => {
+        chartLarge = Boolean(large);
+        render();
+      };
+      render();
+      return panel;
+    }
+
+    function appendStatsTopRules(container, title, rules, emptyText) {
+      const panel = createStatsPanel(title, "点击任意规则查看完整统计详情");
+      if (!Array.isArray(rules) || rules.length === 0) {
+        panel.append(createStatsElement("p", "stats-empty", emptyText));
+        container.append(panel);
+        return;
+      }
+      const table = createStatsElement("table", "stats-table");
+      const head = document.createElement("thead");
+      head.innerHTML = "<tr><th>规则</th><th class=\"is-number\">访问 / 连接</th><th class=\"is-number\">流量</th><th class=\"is-number\">成功率</th></tr>";
+      const body = document.createElement("tbody");
+      for (const rule of rules.slice(0, 5)) {
+        const row = document.createElement("tr");
+        row.className = "stats-click-row";
+        const nameCell = document.createElement("td");
+        const nameButton = createStatsElement("button", "stats-click-link", rule.rule_name || rule.rule_key);
+        nameButton.type = "button";
+        nameButton.addEventListener("click", (event) => {
+          event.stopPropagation();
+          openStatsRuleFromItem(rule);
+        });
+        nameCell.append(nameButton);
+        const visitsCell = createStatsElement("td", "is-number", formatStatsNumber(rule.visits));
+        const trafficCell = createStatsElement("td", "is-number", formatStatsBytes(statsTotalTraffic(rule)));
+        const rateCell = createStatsElement("td", "is-number", formatStatsPercent(rule.success, rule.visits));
+        row.append(nameCell, visitsCell, trafficCell, rateCell);
+        row.addEventListener("click", () => openStatsRuleFromItem(rule));
+        body.append(row);
+      }
+      table.append(head, body);
+      panel.append(table);
+      container.append(panel);
+    }
+
+    function openStatsRuleFromItem(item) {
+      navigateToStatsLevel("rule", {
+        ruleKey: item.rule_key,
+        ruleKind: item.kind || "",
+        ruleName: item.kind === "reverse_proxy"
+          ? statsRuleShortLabel(item.rule_name, item.rule_key)
+          : (item.rule_name || item.rule_key),
+        siteID: item.site_id || null,
+        siteName: item.site_name || "",
+      });
+    }
+
+    function openStatsRuleLevel(ruleKey, ruleName, siteID, siteName, ruleKind = "") {
+      navigateToStatsLevel("rule", {
+        ruleKey,
+        ruleName: ruleName || ruleKey,
+        ruleKind,
+        siteID: siteID || null,
+        siteName: siteName || "",
+      });
+    }
+
+    function statsRuleTable(rows, options = {}) {
+      const table = createStatsElement("table", "stats-table");
+      const head = document.createElement("thead");
+      const headRow = document.createElement("tr");
+      const headers = options.headers || ["规则", "访问 / 连接", "成功率", "失败", "拒绝", "上传", "下载", "总流量", "独立 IP", "峰值"];
+      for (const title of headers) {
+        const th = createStatsElement("th", /^(访问|成功率|失败|拒绝|上传|下载|总流量|独立 IP|峰值)/.test(title) ? "is-number" : "", title);
+        headRow.append(th);
+      }
+      head.append(headRow);
+      const body = document.createElement("tbody");
+      for (const item of rows) {
+        const row = document.createElement("tr");
+        row.className = "stats-click-row";
+        const nameCell = document.createElement("td");
+        const ruleLabel = typeof options.ruleLabelFormatter === "function"
+          ? options.ruleLabelFormatter(item)
+          : (item.rule_name || item.rule_key);
+        const nameButton = createStatsElement("button", "stats-click-link", ruleLabel);
+        nameButton.type = "button";
+        nameButton.addEventListener("click", (event) => {
+          event.stopPropagation();
+          openStatsRuleFromItem(item);
+        });
+        nameCell.append(nameButton);
+        if (item.detail) {
+          nameCell.append(createStatsElement("span", "subline", item.detail));
+        }
+        row.append(
+          nameCell,
+          createStatsElement("td", "is-number", formatStatsNumber(item.visits)),
+          createStatsElement("td", "is-number", formatStatsPercent(item.success, item.visits)),
+          createStatsElement("td", "is-number", formatStatsNumber(item.server_error)),
+          createStatsElement("td", "is-number", formatStatsNumber(item.blocked)),
+          createStatsElement("td", "is-number", formatStatsBytes(item.upload)),
+          createStatsElement("td", "is-number", formatStatsBytes(item.download)),
+          createStatsElement("td", "is-number", formatStatsBytes(statsTotalTraffic(item))),
+          createStatsElement("td", "is-number", formatStatsNumber(item.uv)),
+          createStatsElement("td", "is-number", formatStatsNumber(item.concurrent_peak))
+        );
+        row.addEventListener("click", () => openStatsRuleFromItem(item));
+        body.append(row);
+      }
+      table.append(head, body);
+      return table;
+    }
+
+    const STATS_OVERVIEW_ORDER_STORAGE_KEY = "netedgemanager.stats.overviewOrder";
+
+    function loadStatsOverviewOrder() {
+      try {
+        const parsed = JSON.parse(window.localStorage.getItem(STATS_OVERVIEW_ORDER_STORAGE_KEY) || "[]");
+        return Array.isArray(parsed) ? parsed.filter((item) => typeof item === "string") : [];
+      } catch (error) {
+        return [];
+      }
+    }
+
+    function saveStatsOverviewOrder(container) {
+      const order = Array.from(container.querySelectorAll("[data-overview-block]"))
+        .map((element) => element.dataset.overviewBlock)
+        .filter(Boolean);
+      try {
+        window.localStorage.setItem(STATS_OVERVIEW_ORDER_STORAGE_KEY, JSON.stringify(order));
+      } catch (error) {
+        // 本地存储不可用时仅保留本次页面内的顺序。
+      }
+    }
+
+    function swapStatsOverviewNodes(first, second) {
+      if (!first || !second || first === second || first.parentNode !== second.parentNode) {
+        return;
+      }
+      const parent = first.parentNode;
+      if (first.nextSibling === second) {
+        parent.insertBefore(second, first);
+      } else if (second.nextSibling === first) {
+        parent.insertBefore(first, second);
+      } else {
+        const marker = document.createComment("");
+        parent.insertBefore(marker, first);
+        parent.insertBefore(first, second);
+        parent.insertBefore(second, marker);
+        marker.remove();
+      }
+    }
+
+    function bindStatsOverviewDragSort(container) {
+      const cards = Array.from(container.querySelectorAll("[data-overview-block]"));
+      for (const card of cards) {
+        const handle = card.querySelector(".stats-block-drag-handle");
+        if (!handle) {
+          continue;
+        }
+        let dragging = false;
+        let placeholder = null;
+        let grabOffsetX = 0;
+        let grabOffsetY = 0;
+        let pointerId = null;
+        let swapThreshold = 0;
+        let lastPointerY = 0;
+        const resetCardStyle = () => {
+          for (const property of ["position", "left", "top", "width", "height", "margin", "z-index", "pointer-events"]) {
+            card.style.removeProperty(property);
+          }
+        };
+        const finish = () => {
+          if (!dragging) {
+            return;
+          }
+          dragging = false;
+          window.removeEventListener("pointermove", move);
+          window.removeEventListener("pointerup", finish);
+          window.removeEventListener("pointercancel", finish);
+          if (pointerId !== null) {
+            try {
+              if (handle.hasPointerCapture(pointerId)) {
+                handle.releasePointerCapture(pointerId);
+              }
+            } catch (error) {
+              // 忽略浏览器不支持或已释放的指针捕获。
+            }
+          }
+          if (placeholder?.parentNode) {
+            placeholder.parentNode.insertBefore(card, placeholder);
+            placeholder.remove();
+          } else if (card.parentNode !== container) {
+            container.append(card);
+          }
+          placeholder = null;
+          pointerId = null;
+          resetCardStyle();
+          card.classList.remove("is-dragging");
+          container.classList.remove("is-sorting");
+          document.body.classList.remove("stats-block-dragging");
+          saveStatsOverviewOrder(container);
+        };
+        const move = (event) => {
+          if (!dragging || !placeholder) {
+            return;
+          }
+          event.preventDefault();
+          card.style.left = `${event.clientX - grabOffsetX}px`;
+          card.style.top = `${event.clientY - grabOffsetY}px`;
+          const edge = 88;
+          if (event.clientY < edge) {
+            window.scrollBy(0, -Math.ceil((edge - event.clientY) / 5));
+          } else if (event.clientY > window.innerHeight - edge) {
+            window.scrollBy(0, Math.ceil((event.clientY - (window.innerHeight - edge)) / 5));
+          }
+          if (card.classList.contains("is-small")) {
+            const cardRect = card.getBoundingClientRect();
+            const siblings = Array.from(container.children).filter((element) => (
+              element !== placeholder && element !== card && element.hasAttribute("data-overview-block")
+            ));
+            let candidate = null;
+            let candidatePointerDistance = Infinity;
+            let candidateOverlapArea = 0;
+            for (const sibling of siblings) {
+              const rect = sibling.getBoundingClientRect();
+              const overlapWidth = Math.min(cardRect.right, rect.right) - Math.max(cardRect.left, rect.left);
+              const overlapHeight = Math.min(cardRect.bottom, rect.bottom) - Math.max(cardRect.top, rect.top);
+              if (overlapWidth <= 0 || overlapHeight <= 0) {
+                continue;
+              }
+              const widthRatio = overlapWidth / Math.max(1, Math.min(cardRect.width, rect.width));
+              const heightRatio = overlapHeight / Math.max(1, Math.min(cardRect.height, rect.height));
+              if (widthRatio < 2 / 3 || heightRatio < 2 / 3) {
+                continue;
+              }
+              const distanceX = event.clientX < rect.left
+                ? rect.left - event.clientX
+                : (event.clientX > rect.right ? event.clientX - rect.right : 0);
+              const distanceY = event.clientY < rect.top
+                ? rect.top - event.clientY
+                : (event.clientY > rect.bottom ? event.clientY - rect.bottom : 0);
+              const pointerDistance = distanceX * distanceX + distanceY * distanceY;
+              const overlapArea = overlapWidth * overlapHeight;
+              if (!candidate || pointerDistance < candidatePointerDistance || (pointerDistance === candidatePointerDistance && overlapArea > candidateOverlapArea)) {
+                candidate = sibling;
+                candidatePointerDistance = pointerDistance;
+                candidateOverlapArea = overlapArea;
+              }
+            }
+            if (candidate) {
+              swapStatsOverviewNodes(placeholder, candidate);
+            }
+            return;
+          }
+          const deltaY = event.clientY - lastPointerY;
+          lastPointerY = event.clientY;
+          if (deltaY > 0) {
+            while (card.getBoundingClientRect().top - placeholder.getBoundingClientRect().top >= swapThreshold) {
+              const nextCard = placeholder.nextElementSibling;
+              if (!nextCard) {
+                break;
+              }
+              nextCard.after(placeholder);
+            }
+          } else if (deltaY < 0) {
+            const siblings = Array.from(container.children).filter((element) => (
+              element !== placeholder && element !== card && element.hasAttribute("data-overview-block")
+            ));
+            let target = null;
+            for (const sibling of siblings) {
+              const rect = sibling.getBoundingClientRect();
+              if (event.clientY < rect.top + rect.height / 2) {
+                target = sibling;
+                break;
+              }
+            }
+            if (target && placeholder.nextElementSibling !== target) {
+              container.insertBefore(placeholder, target);
+            }
+          }
+        };
+        handle.addEventListener("pointerdown", (event) => {
+          if (event.button !== undefined && event.button !== 0) {
+            return;
+          }
+          event.preventDefault();
+          const rect = card.getBoundingClientRect();
+          grabOffsetX = event.clientX - rect.left;
+          grabOffsetY = event.clientY - rect.top;
+          pointerId = event.pointerId;
+          swapThreshold = Math.max(48, rect.height * (2 / 3));
+          lastPointerY = event.clientY;
+          placeholder = createStatsElement("div", "stats-sort-placeholder");
+          if (card.classList.contains("is-small")) {
+            placeholder.classList.add("is-small");
+          }
+          placeholder.style.height = `${rect.height}px`;
+          container.insertBefore(placeholder, card);
+          dragging = true;
+          card.classList.add("is-dragging");
+          card.style.position = "fixed";
+          card.style.left = `${rect.left}px`;
+          card.style.top = `${rect.top}px`;
+          card.style.width = `${rect.width}px`;
+          card.style.height = `${rect.height}px`;
+          card.style.margin = "0";
+          card.style.zIndex = "2000";
+          card.style.pointerEvents = "none";
+          document.body.append(card);
+          try {
+            handle.setPointerCapture(event.pointerId);
+          } catch (error) {
+            // 不支持指针捕获时仍通过 window 监听跟随指针。
+          }
+          try {
+            handle.focus({ preventScroll: true });
+          } catch (error) {
+            handle.focus();
+          }
+          container.classList.add("is-sorting");
+          document.body.classList.add("stats-block-dragging");
+          window.addEventListener("pointermove", move, { passive: false });
+          window.addEventListener("pointerup", finish);
+          window.addEventListener("pointercancel", finish);
+        });
+        handle.addEventListener("keydown", (event) => {
+          if (event.key !== "ArrowUp" && event.key !== "ArrowDown") {
+            return;
+          }
+          const sibling = event.key === "ArrowUp" ? card.previousElementSibling : card.nextElementSibling;
+          if (!sibling) {
+            return;
+          }
+          event.preventDefault();
+          if (event.key === "ArrowUp") {
+            container.insertBefore(card, sibling);
+          } else {
+            container.insertBefore(sibling, card);
+          }
+          saveStatsOverviewOrder(container);
+          handle.focus();
+        });
+      }
+    }
+
+    async function renderStatsOverview(serial) {
+      const [summary, reverseData, forwardData] = await Promise.all([
+        request(`/api/stats/summary?${statsRangeQuery()}`),
+        request(`/api/stats/rules?kind=reverse_proxy&${statsRangeQuery()}`),
+        request(`/api/stats/rules?kind=forward&${statsRangeQuery()}`),
+      ]);
+      if (serial !== statsState.requestSerial) {
+        return;
+      }
+      disposeStatsCharts(statsContent);
+      statsContent.replaceChildren();
+      const blockDefs = [
+        {
+          kind: "total",
+          title: "总体",
+          stat: summary.total,
+          series: mergeStatsTotalSeries(summary),
+          visitSeriesLabel: "总访问 / 连接",
+          visitHint: "反向代理请求与流量转发连接合计",
+        },
+        {
+          kind: "reverse_proxy",
+          title: "反向代理",
+          stat: summary.reverse_proxy,
+          series: Array.isArray(summary.reverse_proxy_series) ? summary.reverse_proxy_series : [],
+          visitSeriesLabel: "请求量",
+          visitHint: "反向代理请求次数",
+          openLabel: "查看明细 →",
+          openDetail: () => {
+            navigateToStatsLevel("reverse-proxy");
+          },
+        },
+        {
+          kind: "forward",
+          title: "流量转发",
+          stat: summary.forward,
+          series: Array.isArray(summary.forward_series) ? summary.forward_series : [],
+          visitSeriesLabel: "连接量",
+          visitHint: "流量转发连接次数",
+          openLabel: "查看明细 →",
+          openDetail: () => {
+            navigateToStatsLevel("forward");
+          },
+        },
+      ];
+      const savedOrder = loadStatsOverviewOrder();
+      if (savedOrder.length > 0) {
+        const rank = new Map(savedOrder.map((key, index) => [key, index]));
+        blockDefs.sort((left, right) => {
+          const leftRank = rank.has(left.kind) ? rank.get(left.kind) : Number.MAX_SAFE_INTEGER;
+          const rightRank = rank.has(right.kind) ? rank.get(right.kind) : Number.MAX_SAFE_INTEGER;
+          return leftRank - rightRank;
+        });
+      }
+      const blocks = createStatsElement("div", "stats-overview-blocks");
+      const panelSizes = loadStatsPanelSizes();
+      for (const blockDef of blockDefs) {
+        const initialSize = panelSizes[blockDef.kind] === "small" ? "small" : "large";
+        const block = createStatsElement("section", "stats-overview-block");
+        block.dataset.overviewBlock = blockDef.kind;
+        const head = createStatsElement("div", "stats-overview-block-head");
+        const heading = createStatsElement("div", "stats-overview-block-heading");
+        const handle = createStatsElement("button", "stats-block-drag-handle");
+        handle.type = "button";
+        handle.title = "拖动调整顺序（聚焦后可用上下方向键）";
+        handle.setAttribute("aria-label", `${blockDef.title}：拖动或使用上下方向键调整顺序`);
+        handle.innerHTML = '<svg class="icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="5" cy="3.5" r="1.3"/><circle cx="11" cy="3.5" r="1.3"/><circle cx="5" cy="8" r="1.3"/><circle cx="11" cy="8" r="1.3"/><circle cx="5" cy="12.5" r="1.3"/><circle cx="11" cy="12.5" r="1.3"/></svg>';
+        const sizeToggle = createStatsElement("button", "stats-panel-size-toggle");
+        sizeToggle.type = "button";
+        heading.append(handle, createStatsElement("h2", "stats-overview-block-title", blockDef.title), sizeToggle);
+        head.append(heading);
+        const actions = createStatsElement("div", "stats-overview-block-actions");
+        if (blockDef.openDetail) {
+          const detailButton = createStatsElement("button", "stats-block-link", blockDef.openLabel);
+          detailButton.type = "button";
+          detailButton.addEventListener("click", blockDef.openDetail);
+          actions.append(detailButton);
+          head.append(actions);
+        }
+        const contentHost = createStatsElement("div", "stats-overview-block-content");
+        const applyBlockSize = (size) => {
+          const isSmall = size === "small";
+          block.classList.toggle("is-small", isSmall);
+          sizeToggle.classList.toggle("is-active", isSmall);
+          sizeToggle.setAttribute("aria-pressed", isSmall ? "true" : "false");
+          const actionLabel = isSmall ? "切换为大面板（全宽）" : "切换为小面板（半宽紧凑）";
+          sizeToggle.title = actionLabel;
+          sizeToggle.setAttribute("aria-label", actionLabel);
+          sizeToggle.innerHTML = isSmall
+            ? '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>'
+            : '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+          disposeStatsCharts(contentHost);
+          contentHost.replaceChildren();
+          appendStatsKpis(contentHost, createStatsSummaryKpis(blockDef.stat, blockDef.kind, isSmall));
+          if (isSmall) {
+            contentHost.append(createSmallStatsCharts(blockDef, summary.from, summary.to));
+            return;
+          }
+          const chartGrid = createStatsElement("div", "stats-panel-grid");
+          const visitsPanel = createStatsPanel("访问量", `${blockDef.visitHint}；平稳段收拢为趋势线，明显高峰保持原值`);
+          appendStatsChart(
+            visitsPanel,
+            blockDef.series,
+            [{ key: "visits", label: blockDef.visitSeriesLabel, color: "#3b82f6" }],
+            { from: summary.from, to: summary.to, bucketSeconds: statsAutoBucketSeconds(), formatY: formatStatsNumber }
+          );
+          const trafficHint = blockDef.kind === "total"
+            ? "反向代理与流量转发合计上传 / 下载数据量"
+            : `${blockDef.title}上传 / 下载数据量`;
+          const trafficPanel = createStatsPanel("数据量", `${trafficHint}；平稳段收拢为趋势线，明显高峰保持原值`);
+          appendStatsChart(
+            trafficPanel,
+            blockDef.series,
+            [
+              { key: "upload", label: "上传", color: "#3b82f6" },
+              { key: "download", label: "下载", color: "#10b981" },
+            ],
+            { from: summary.from, to: summary.to, bucketSeconds: statsAutoBucketSeconds(), formatY: formatStatsBytes }
+          );
+          chartGrid.append(visitsPanel, trafficPanel);
+          contentHost.append(chartGrid);
+        };
+        const toggleSize = () => {
+          const size = block.classList.contains("is-small") ? "large" : "small";
+          const nextSizes = loadStatsPanelSizes();
+          nextSizes[blockDef.kind] = size;
+          saveStatsPanelSizes(nextSizes);
+          applyBlockSize(size);
+        };
+        sizeToggle.addEventListener("click", toggleSize);
+        applyBlockSize(initialSize);
+        block.append(head, contentHost);
+        blocks.append(block);
+      }
+      statsContent.append(blocks);
+      bindStatsOverviewDragSort(blocks);
+
+      const topGrid = createStatsElement("div", "stats-panel-grid");
+      appendStatsTopRules(topGrid, "反向代理热门规则", reverseData.rules, "该时间段暂无反向代理请求");
+      appendStatsTopRules(topGrid, "流量转发热门规则", forwardData.rules, "该时间段暂无流量转发连接");
+      statsContent.append(topGrid);
+    }
+
+    async function renderStatsReverseProxySites(serial) {
+      const data = await request(`/api/stats/rules?kind=reverse_proxy&${statsRangeQuery()}`);
+      if (serial !== statsState.requestSerial) {
+        return;
+      }
+      const rules = Array.isArray(data.rules) ? data.rules : [];
+      const siteMap = new Map();
+      for (const rule of rules) {
+        const key = Number(rule.site_id) || 0;
+        if (!siteMap.has(key)) {
+          siteMap.set(key, {
+            site_id: key,
+            site_name: rule.site_name || `站点 #${key}`,
+            rule_count: 0,
+            visits: 0,
+            success: 0,
+            client_error: 0,
+            server_error: 0,
+            blocked: 0,
+            not_found: 0,
+            upload: 0,
+            download: 0,
+            duration_sum_ms: 0,
+            duration_max_ms: 0,
+            concurrent_peak: 0,
+            uv: 0,
+          });
+        }
+        const site = siteMap.get(key);
+        site.rule_count += 1;
+        addStatsMetricTotals(site, rule);
+        site.uv = Math.max(site.uv, Number(rule.uv) || 0);
+      }
+      const sites = Array.from(siteMap.values()).sort((left, right) => right.visits - left.visits);
+      disposeStatsCharts(statsContent);
+      statsContent.replaceChildren();
+      statsContent.append(createStatsBreadcrumb([
+        { label: "统计总览", action: () => navigateToStatsLevel("overview") },
+        { label: "反向代理" },
+      ]));
+      if (sites.length === 0) {
+        statsContent.append(createStatsErrorPlaceholder("该时间段暂无反向代理统计"));
+        return;
+      }
+      const openSite = (site) => {
+        navigateToStatsLevel("site", {
+          siteID: site.site_id,
+          siteName: site.site_name,
+        });
+      };
+      const siteSeriesMap = new Map();
+      for (const entry of Array.isArray(data.site_series) ? data.site_series : []) {
+        siteSeriesMap.set(Number(entry.site_id), entry);
+      }
+      const palette = STATS_DISTRIBUTION_COLORS;
+      const siteDefs = sites.map((site, index) => {
+        const entry = siteSeriesMap.get(Number(site.site_id));
+        const points = Array.isArray(entry?.series) ? entry.series : [];
+        return {
+          site,
+          siteID: Number(site.site_id),
+          name: site.site_name,
+          color: palette[index % palette.length],
+          requestPoints: points.map((point) => ({ started_at: point.started_at, value: Number(point.visits) || 0 })),
+          trafficPoints: points.map((point) => ({
+            started_at: point.started_at,
+            value: (Number(point.upload) || 0) + (Number(point.download) || 0),
+          })),
+        };
+      }).filter((item) => item.requestPoints.length > 0 || item.trafficPoints.length > 0);
+      if (siteDefs.length > 0) {
+        const trendSection = createStatsElement("section", "stats-site-trends");
+        const trendGrid = createStatsElement("div", "stats-panel-grid");
+        trendGrid.append(
+          createSiteComparisonChartPanel({
+            siteDefs,
+            selected: new Set(["all", ...siteDefs.map((item) => item.siteID)]),
+            from: data.from,
+            to: data.to,
+            metricKey: "requestPoints",
+            keyPrefix: "site_visits",
+            title: "站点请求趋势",
+            hint: "各站点叠加在同一张图，可单独选择当前图显示的站点；平稳段收拢为趋势线，明显高峰保持原值",
+            formatY: formatStatsNumber,
+          }),
+          createSiteComparisonChartPanel({
+            siteDefs,
+            selected: new Set(["all", ...siteDefs.map((item) => item.siteID)]),
+            from: data.from,
+            to: data.to,
+            metricKey: "trafficPoints",
+            keyPrefix: "site_traffic",
+            title: "站点数据量趋势",
+            hint: "各站点数据量（上传+下载）叠加在同一张图，可单独选择当前图显示的站点；明显高峰保持原值",
+            formatY: formatStatsBytes,
+          })
+        );
+        trendSection.append(trendGrid);
+        statsContent.append(trendSection);
+      }
+
+      const panel = createStatsPanel("反向代理站点", "点击站点查看其子域名规则统计");
+      const table = createStatsElement("table", "stats-table");
+      const head = document.createElement("thead");
+      head.innerHTML = "<tr><th>站点</th><th class=\"is-number\">规则数</th><th class=\"is-number\">请求数</th><th class=\"is-number\">成功率</th><th class=\"is-number\">拒绝</th><th class=\"is-number\">总流量</th><th class=\"is-number\">独立 IP</th><th class=\"is-number\">并发峰值</th></tr>";
+      const body = document.createElement("tbody");
+      for (const site of sites) {
+        const row = document.createElement("tr");
+        row.className = "stats-click-row";
+        const nameCell = document.createElement("td");
+        const button = createStatsElement("button", "stats-click-link", site.site_name);
+        button.type = "button";
+        button.addEventListener("click", (event) => {
+          event.stopPropagation();
+          openSite(site);
+        });
+        nameCell.append(button);
+        row.append(
+          nameCell,
+          createStatsElement("td", "is-number", formatStatsNumber(site.rule_count)),
+          createStatsElement("td", "is-number", formatStatsNumber(site.visits)),
+          createStatsElement("td", "is-number", formatStatsPercent(site.success, site.visits)),
+          createStatsElement("td", "is-number", formatStatsNumber(site.blocked)),
+          createStatsElement("td", "is-number", formatStatsBytes(statsTotalTraffic(site))),
+          createStatsElement("td", "is-number", formatStatsNumber(site.uv)),
+          createStatsElement("td", "is-number", formatStatsNumber(site.concurrent_peak))
+        );
+        row.addEventListener("click", () => openSite(site));
+        body.append(row);
+      }
+      table.append(head, body);
+      panel.append(table);
+      statsContent.append(panel);
+    }
+
+    async function renderStatsReverseProxySite(serial) {
+      const data = await request(`/api/stats/rules?kind=reverse_proxy&site_id=${encodeURIComponent(statsState.siteID || 0)}&${statsRangeQuery()}`);
+      if (serial !== statsState.requestSerial) {
+        return;
+      }
+      const rules = Array.isArray(data.rules) ? data.rules : [];
+      const siteName = statsState.siteName || rules[0]?.site_name || `站点 #${statsState.siteID}`;
+      disposeStatsCharts(statsContent);
+      statsContent.replaceChildren();
+      statsContent.append(createStatsBreadcrumb([
+        { label: "统计总览", action: () => navigateToStatsLevel("overview") },
+        { label: "反向代理", action: () => navigateToStatsLevel("reverse-proxy") },
+        { label: siteName },
+      ]));
+      if (rules.length === 0) {
+        statsContent.append(createStatsErrorPlaceholder("该站点在所选时间段内暂无统计"));
+        return;
+      }
+      const ruleSeriesMap = new Map();
+      for (const item of Array.isArray(data.rule_series) ? data.rule_series : []) {
+        ruleSeriesMap.set(item.rule_key, Array.isArray(item.series) ? item.series : []);
+      }
+      const palette = STATS_DISTRIBUTION_COLORS;
+      const ruleDefs = rules.map((rule, index) => {
+        const points = ruleSeriesMap.get(rule.rule_key) || [];
+        return {
+          siteID: rule.rule_key,
+          name: statsRuleShortLabel(rule.rule_name, rule.rule_key),
+          color: palette[index % palette.length],
+          requestPoints: points.map((point) => ({ started_at: point.started_at, value: Number(point.visits) || 0 })),
+          trafficPoints: points.map((point) => ({ started_at: point.started_at, value: statsTotalTraffic(point) })),
+        };
+      }).filter((item) => item.requestPoints.length > 0 || item.trafficPoints.length > 0);
+      if (ruleDefs.length > 0) {
+        const trendGrid = createStatsElement("div", "stats-panel-grid");
+        trendGrid.append(
+          createSiteComparisonChartPanel({
+            siteDefs: ruleDefs,
+            selected: new Set(["all", ...ruleDefs.map((item) => item.siteID)]),
+            from: data.from,
+            to: data.to,
+            metricKey: "requestPoints",
+            keyPrefix: "rule_visits",
+            title: "子域名请求趋势",
+            hint: "各子域名规则叠加在同一张图，可单独选择当前图显示的规则；平稳段收拢为趋势线，明显高峰保持原值",
+            formatY: formatStatsNumber,
+          }),
+          createSiteComparisonChartPanel({
+            siteDefs: ruleDefs,
+            selected: new Set(["all", ...ruleDefs.map((item) => item.siteID)]),
+            from: data.from,
+            to: data.to,
+            metricKey: "trafficPoints",
+            keyPrefix: "rule_traffic",
+            title: "子域名数据量趋势",
+            hint: "各子域名规则数据量（上传+下载）叠加在同一张图，可单独选择当前图显示的规则；明显高峰保持原值",
+            formatY: formatStatsBytes,
+          })
+        );
+        statsContent.append(trendGrid);
+      } else {
+        appendStatsListCharts(statsContent, data, { requestTitle: "站点请求趋势", requestLabel: "请求次数" });
+      }
+      const panel = createStatsPanel(`${siteName} · 子域名规则`, "点击任意规则查看完整统计详情");
+      panel.append(statsRuleTable(rules, {
+        ruleLabelFormatter: (rule) => statsRuleShortLabel(rule.rule_name, rule.rule_key),
+      }));
+      statsContent.append(panel);
+    }
+
+    async function renderStatsForwardRules(serial) {
+      const data = await request(`/api/stats/rules?kind=forward&${statsRangeQuery()}`);
+      if (serial !== statsState.requestSerial) {
+        return;
+      }
+      const rules = Array.isArray(data.rules) ? data.rules : [];
+      disposeStatsCharts(statsContent);
+      statsContent.replaceChildren();
+      statsContent.append(createStatsBreadcrumb([
+        { label: "统计总览", action: () => navigateToStatsLevel("overview") },
+        { label: "流量转发" },
+      ]));
+      if (rules.length === 0) {
+        statsContent.append(createStatsErrorPlaceholder("该时间段暂无流量转发统计"));
+        return;
+      }
+      appendStatsListCharts(statsContent, data, { requestTitle: "流量转发连接趋势", requestLabel: "连接数" });
+      const panel = createStatsPanel("流量转发规则", "点击任意规则查看完整统计详情");
+      panel.append(statsRuleTable(rules));
+      statsContent.append(panel);
+    }
+
+    function statsLatencyLabel(leMS) {
+      const value = Number(leMS) || 0;
+      if (value >= 30000) {
+        return ">10s";
+      }
+      return `≤${formatStatsDuration(value)}`;
+    }
+
+    function buildStatsRuleDetailElement(detail) {
+      const root = createStatsElement("div", "stats-page");
+      const totals = detail.totals || {};
+      const header = createStatsElement("div", "stats-detail-head");
+      const titleWrap = document.createElement("div");
+      const detailTitle = detail.kind === "reverse_proxy"
+        ? statsRuleShortLabel(detail.rule_name, detail.rule_key)
+        : (detail.rule_name || detail.rule_key);
+      titleWrap.append(createStatsElement("h2", "stats-detail-title", detailTitle));
+      const metaParts = [statsKindLabel(detail.kind)];
+      if (detail.site_name) metaParts.push(detail.site_name);
+      if (detail.detail) metaParts.push(detail.detail);
+      metaParts.push(`粒度：${detail.granularity === "30s" ? "30 秒" : "小时"}`);
+      titleWrap.append(createStatsElement("p", "stats-detail-meta", metaParts.join(" · ")));
+      header.append(titleWrap);
+      root.append(header);
+      const avgDuration = totals.visits > 0 ? (Number(totals.duration_sum_ms) || 0) / Number(totals.visits) : 0;
+      appendStatsKpis(root, [
+        { label: "访问 / 连接", value: formatStatsNumber(totals.visits) },
+        { label: "成功率", value: formatStatsPercent(totals.success, totals.visits), sub: `${formatStatsNumber(totals.success)} 成功` },
+        { label: "失败", value: formatStatsNumber(totals.server_error) },
+        { label: "拒绝", value: formatStatsNumber(totals.blocked) },
+        { label: "未匹配", value: formatStatsNumber(totals.not_found) },
+        { label: "上传", value: formatStatsBytes(totals.upload), small: true },
+        { label: "下载", value: formatStatsBytes(totals.download), small: true },
+        { label: "总流量", value: formatStatsBytes(statsTotalTraffic(totals)), small: true },
+        { label: "独立 IP", value: formatStatsNumber(totals.uv) },
+        { label: "并发峰值", value: formatStatsNumber(totals.concurrent_peak) },
+        { label: "平均耗时", value: formatStatsDuration(avgDuration), small: true },
+        { label: "P95 耗时", value: formatStatsDuration(totals.p95_ms), small: true },
+        { label: "最大耗时", value: formatStatsDuration(totals.duration_max_ms), small: true },
+      ]);
+
+      const chartGrid = createStatsElement("div", "stats-panel-grid");
+      const visitsPanel = createStatsPanel("访问趋势", "平稳段收拢为趋势线，明显高峰与骤降保持原值", { chartSizeToggle: true });
+      appendStatsChart(
+        visitsPanel,
+        detail.series,
+        [
+          { key: "visits", label: "全部", color: "#3b82f6" },
+          { key: "success", label: "成功", color: "#10b981" },
+          { key: "blocked", label: "拒绝", color: "#f43f5e" },
+          { key: "server_error", label: "失败", color: "#f59e0b" },
+        ],
+        { from: detail.from, to: detail.to, bucketSeconds: detail.bucket_seconds, formatY: formatStatsNumber }
+      );
+      const trafficPanel = createStatsPanel("流量趋势", "平稳段收拢为趋势线，明显高峰与骤降保持原值", { chartSizeToggle: true });
+      appendStatsChart(
+        trafficPanel,
+        detail.series,
+        [
+          { key: "upload", label: "上传", color: "#3b82f6" },
+          { key: "download", label: "下载", color: "#10b981" },
+        ],
+        { from: detail.from, to: detail.to, bucketSeconds: detail.bucket_seconds, formatY: formatStatsBytes }
+      );
+      chartGrid.append(visitsPanel, trafficPanel);
+      root.append(chartGrid);
+
+      const detailGrid = createStatsElement("div", "stats-panel-grid");
+      const resultDistribution = [
+        { name: "成功", value: totals.success, color: "#10b981" },
+        { name: "客户端错误", value: totals.client_error, color: "#f59e0b" },
+        { name: "上游失败", value: totals.server_error, color: "#f43f5e" },
+        { name: "防护拒绝", value: totals.blocked, color: "#ec4899" },
+        { name: "未匹配", value: totals.not_found, color: "#94a3b8" },
+      ];
+      const resultPanel = createStatsDonutPanel("请求结果分布", "按最终处理结果统计的占比", resultDistribution, {
+        limit: 5,
+        emptyText: "暂无请求结果数据",
+      });
+      detailGrid.append(resultPanel);
+      const statusPanel = createStatsDonutPanel("HTTP 状态码分布", "按响应状态码汇总，类别较多时合并为其他", detail.status_codes, {
+        limit: 6,
+        colorForName: statsStatusCodeColor,
+        emptyText: "暂无 HTTP 状态码数据",
+      });
+      detailGrid.append(statusPanel);
+
+      const ipPanel = createStatsPanel("Top 客户端 IP");
+      if (Array.isArray(detail.top_ips) && detail.top_ips.length > 0) {
+        const table = createStatsElement("table", "stats-table");
+        const head = document.createElement("thead");
+        head.innerHTML = "<tr><th>客户端 IP</th><th class=\"is-number\">次数</th><th class=\"is-number\">上传</th><th class=\"is-number\">下载</th><th class=\"is-number\">总流量</th></tr>";
+        const body = document.createElement("tbody");
+        for (const item of detail.top_ips.slice(0, 10)) {
+          const row = document.createElement("tr");
+          row.append(
+            createStatsElement("td", "", item.ip),
+            createStatsElement("td", "is-number", formatStatsNumber(item.visits)),
+            createStatsElement("td", "is-number", formatStatsBytes(item.upload)),
+            createStatsElement("td", "is-number", formatStatsBytes(item.download)),
+            createStatsElement("td", "is-number", formatStatsBytes(statsTotalTraffic(item)))
+          );
+          body.append(row);
+        }
+        table.append(head, body);
+        ipPanel.append(table);
+      } else {
+        ipPanel.append(createStatsElement("p", "stats-empty", "暂无客户端 IP 数据"));
+      }
+      detailGrid.append(ipPanel);
+      root.append(detailGrid);
+
+      const extraGrid = createStatsElement("div", "stats-panel-grid");
+      const pathPanel = createStatsPanel("Top 访问路径");
+      appendStatsRankList(pathPanel, detail.top_paths, { limit: 10, emptyText: "暂无访问路径数据" });
+      const regionPanel = createStatsDonutPanel("访问地区分布", "按客户端所在地区统计，类别较多时合并为其他", detail.regions, {
+        limit: 5,
+        emptyText: "暂无地区数据",
+      });
+      const blockPanel = createStatsDonutPanel("防护拦截原因", "被防护规则拒绝的原因占比", detail.block_reasons, {
+        limit: 5,
+        emptyText: "该时间段没有被拦截请求",
+      });
+      const latencyPanel = createStatsDonutPanel(
+        "耗时分布",
+        "按响应耗时区间统计的占比",
+        (detail.latency_buckets || []).map((item) => ({ name: statsLatencyLabel(item.le_ms), visits: item.count })),
+        { limit: 10, preserveOrder: true, emptyText: "暂无耗时数据" }
+      );
+      extraGrid.append(pathPanel, regionPanel, blockPanel, latencyPanel);
+      root.append(extraGrid);
+
+      const note = createStatsElement("p", "stats-panel-hint", "最近 24 小时按 30 秒周期展示，超过 24 小时按小时汇总；Top IP 明细保留最近 7 天。");
+      root.append(note);
+      return root;
+    }
+
+    async function renderStatsRuleDetail(container, ruleKey, options = {}) {
+      disposeStatsCharts(container);
+      container.replaceChildren(createStatsErrorPlaceholder("正在加载统计详情…"));
+      try {
+        const granularity = options.granularity || "auto";
+        const detail = await request(`/api/stats/rule?rule_key=${encodeURIComponent(ruleKey)}&range=${encodeURIComponent(options.range || statsState.range)}&granularity=${encodeURIComponent(granularity)}`);
+        if (options.serial !== undefined && options.serial !== statsState.requestSerial) {
+          return;
+        }
+        disposeStatsCharts(container);
+        container.replaceChildren(buildStatsRuleDetailElement(detail));
+      } catch (error) {
+        if (options.serial !== undefined && options.serial !== statsState.requestSerial) {
+          return;
+        }
+        disposeStatsCharts(container);
+        container.replaceChildren(createStatsErrorPlaceholder(`加载统计详情失败：${error.message}`));
+      }
+    }
+
+    async function renderStatsRulePage(serial) {
+      disposeStatsCharts(statsContent);
+      statsContent.replaceChildren();
+      const crumbs = [{ label: "统计总览", action: () => navigateToStatsLevel("overview") }];
+      if (statsState.ruleKind === "reverse_proxy") {
+        crumbs.push({ label: "反向代理", action: () => navigateToStatsLevel("reverse-proxy") });
+        if (statsState.siteName) {
+          crumbs.push({
+            label: statsState.siteName,
+            action: () => navigateToStatsLevel("site", {
+              siteID: statsState.siteID,
+              siteName: statsState.siteName,
+            }),
+          });
+        }
+      } else if (statsState.ruleKind === "forward") {
+        crumbs.push({ label: "流量转发", action: () => navigateToStatsLevel("forward") });
+      }
+      crumbs.push({ label: statsState.ruleName || statsState.ruleKey || "规则详情" });
+      statsContent.append(createStatsBreadcrumb(crumbs));
+      const detailContainer = createStatsElement("div", "stats-page");
+      statsContent.append(detailContainer);
+      await renderStatsRuleDetail(detailContainer, statsState.ruleKey, { range: statsState.range, serial });
+    }
+
+    async function refreshStatsView() {
+      updateStatsRangeButtons();
+      const serial = ++statsState.requestSerial;
+      disposeStatsCharts(statsContent);
+      statsContent.replaceChildren(createStatsErrorPlaceholder("正在加载统计…"));
+      try {
+        if (statsState.level === "reverse-proxy") {
+          await renderStatsReverseProxySites(serial);
+        } else if (statsState.level === "site") {
+          await renderStatsReverseProxySite(serial);
+        } else if (statsState.level === "forward") {
+          await renderStatsForwardRules(serial);
+        } else if (statsState.level === "rule") {
+          await renderStatsRulePage(serial);
+        } else {
+          await renderStatsOverview(serial);
+        }
+      } catch (error) {
+        if (serial === statsState.requestSerial) {
+          disposeStatsCharts(statsContent);
+          statsContent.replaceChildren(createStatsErrorPlaceholder(`加载统计失败：${error.message}`));
+        }
+      }
+    }
+
+    async function openStatsRuleDialog(ruleKey, title) {
+      if (!ruleKey || !statsRuleDialog) {
+        return;
+      }
+      statsRuleDialogTitle.textContent = title || "规则统计";
+      disposeStatsCharts(statsRuleDialogContent);
+      statsRuleDialogContent.replaceChildren(createStatsErrorPlaceholder("正在加载统计详情…"));
+      if (!statsRuleDialog.open) {
+        statsRuleDialog.showModal();
+      }
+      await renderStatsRuleDetail(statsRuleDialogContent, ruleKey, { range: "24h", granularity: "auto" });
+    }
+
     async function switchView(view, options = {}) {
       if (!viewNames.includes(view)) {
-        view = "rules";
+        view = "stats";
       }
+      const previousView = activeView;
       activeView = view;
       hideProtectionTooltip();
       for (const item of navItems) {
@@ -6411,7 +9601,7 @@
         section.classList.toggle("is-active", section.id === `${view}-view`);
       }
       if (options.updateHash !== false) {
-        window.history.replaceState(null, "", `#${view}`);
+        writeViewHistory(view, previousView === view ? "replace" : "push");
       }
 
       if (view !== "certificates") {
@@ -6429,6 +9619,10 @@
           await loadProtection();
         }
         await loadRules();
+        return;
+      }
+      if (view === "stats") {
+        await refreshStatsView();
         return;
       }
       if (view === "records") {
@@ -6461,6 +9655,18 @@
         return;
       }
       await loadProtection();
+    }
+
+    async function restoreViewFromHistory() {
+      const hashView = window.location.hash.slice(1);
+      const state = window.history.state;
+      const view = viewNames.includes(state?.view)
+        ? state.view
+        : (viewNames.includes(hashView) ? hashView : "stats");
+      if (view === "stats") {
+        applyStatsHistorySnapshot(state?.stats);
+      }
+      await switchView(view, { updateHash: false });
     }
 
     function formatPortRange(start, end) {
@@ -7254,6 +10460,7 @@
         status.textContent = rule.disabled ? "已停用" : "已启用";
         statusCell.append(status);
         row.append(statusCell);
+        row.append(createRecentStatCell("forward", null, rule.uid ? `forward:${rule.uid}` : ""));
 
         const actionCell = document.createElement("td");
         actionCell.className = "actions-cell";
@@ -7327,6 +10534,7 @@
         row.append(actionCell);
         ruleList.append(row);
       }
+      refreshForwardRecent30s();
     }
 
     async function loadRules() {
@@ -8011,7 +11219,7 @@
       if (currentReverseProxyRules.length === 0) {
         const row = document.createElement("tr");
         const cell = document.createElement("td");
-        cell.colSpan = 5;
+        cell.colSpan = 7;
         cell.className = "empty";
         cell.textContent = "当前站点暂无子域名规则，请点击右上方“添加规则”。";
         row.append(cell);
@@ -8065,12 +11273,6 @@
           forwardedTag.textContent = "X-Forwarded 关闭";
           upstreamCell.append(forwardedTag);
         }
-        if (rule.insecure_skip_verify) {
-          const verifyTag = document.createElement("span");
-          verifyTag.className = "proxy-protection-tag";
-          verifyTag.textContent = "不验证上游证书";
-          upstreamCell.append(verifyTag);
-        }
         if (rule.upstream_http2) {
           const http2Tag = document.createElement("span");
           http2Tag.className = "proxy-protection-tag";
@@ -8083,6 +11285,7 @@
         const statusCell = document.createElement("td");
         renderReverseProxyStatusBadge(statusCell, rule, "规则异常原因");
         row.append(statusCell);
+        row.append(createRecentStatCell("reverse_proxy", site.id, rule.uid ? `reverse_proxy:${rule.uid}` : ""));
 
         const actionCell = document.createElement("td");
         actionCell.className = "actions-cell";
@@ -8160,6 +11363,7 @@
         row.append(actionCell);
         reverseProxyRuleList.append(row);
       }
+      refreshReverseProxyRecent30s(site.id);
     }
 
     async function loadReverseProxyCertificates() {
@@ -11797,6 +15001,75 @@
       saveAdminLoginProtectionSettings();
     });
 
+    async function saveAdminLoginRegionSettings() {
+      if (adminLoginRegionSaving) {
+        adminLoginRegionSavePending = true;
+        return;
+      }
+      const enabled = settingsAdminLoginRegionEnabled.checked;
+      const allowedRegions = adminLoginRegionDraft.slice();
+      adminLoginRegionSaving = true;
+      setFormMessage(settingsAdminLoginRegionMessage, "");
+      let settings = null;
+      let saveError = null;
+      try {
+        settings = await request("/api/settings", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            admin_login_region_protection: {
+              enabled,
+              allowed_regions: allowedRegions,
+              allow_lan: settingsAdminLoginRegionAllowLAN.checked,
+            },
+          }),
+        });
+      } catch (error) {
+        saveError = error;
+      }
+
+      const hasPending = adminLoginRegionSavePending;
+      adminLoginRegionSaving = false;
+      adminLoginRegionSavePending = false;
+      if (hasPending) {
+        saveAdminLoginRegionSettings();
+        return;
+      }
+      if (saveError) {
+        setFormMessage(settingsAdminLoginRegionMessage, saveError.message);
+        return;
+      }
+      renderAdminLoginRegionSettings(settings);
+      setFormMessage(settingsAdminLoginRegionMessage, "");
+    }
+
+    settingsAdminLoginRegionEnabled.addEventListener("change", () => {
+      updateAdminLoginRegionFields();
+      saveAdminLoginRegionSettings();
+    });
+    settingsAdminLoginRegionAllowLAN.addEventListener("change", () => {
+      saveAdminLoginRegionSettings();
+    });
+    settingsAdminLoginRegionAddButton.addEventListener("click", () => {
+      const region = readAdminLoginRegionSelection();
+      if (!region) {
+        setFormMessage(settingsAdminLoginRegionMessage, "请选择要允许的地区。");
+        return;
+      }
+      if (adminLoginRegionDraft.includes(region)) {
+        setFormMessage(settingsAdminLoginRegionMessage, "该地区已在允许列表中。");
+        return;
+      }
+      adminLoginRegionDraft.push(region);
+      renderAdminLoginRegionList();
+      setFormMessage(settingsAdminLoginRegionMessage, "");
+      saveAdminLoginRegionSettings();
+    });
+    adminLoginRegionForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      saveAdminLoginRegionSettings();
+    });
+
     settingsPersistentSessions.addEventListener("change", async () => {
       const enabled = settingsPersistentSessions.checked;
       settingsPersistentSessions.disabled = true;
@@ -12272,9 +15545,34 @@
       checkbox.addEventListener("change", () => updateBehaviorFields(prefix));
     }
 
+    window.addEventListener("popstate", restoreViewFromHistory);
     for (const item of navItems) {
       item.addEventListener("click", () => switchView(item.dataset.view));
     }
+
+    statsRangeBar.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-stats-range]");
+      if (!button) {
+        return;
+      }
+      const nextRange = button.dataset.statsRange;
+      if (!nextRange || nextRange === statsState.range) {
+        return;
+      }
+      statsState.range = nextRange;
+      writeViewHistory("stats", "replace");
+      refreshStatsView();
+    });
+    refreshStatsButton.addEventListener("click", () => refreshStatsView());
+    statsRuleDialogCloseButton.addEventListener("click", () => statsRuleDialog.close());
+    statsRuleDialog.addEventListener("click", (event) => {
+      if (event.target === statsRuleDialog) {
+        statsRuleDialog.close();
+      }
+    });
+    statsRuleDialog.addEventListener("close", () => {
+      hideProtectionTooltip();
+    });
 
     document.addEventListener("pointerdown", (event) => {
       if (openReverseProxySiteMenuState && !openReverseProxySiteMenuState.card.contains(event.target)) {
@@ -12309,6 +15607,7 @@
       closeDDNSProviderMenu(false);
     });
     window.setInterval(updateBlacklistCountdowns, 1000);
+    window.setInterval(refreshVisibleRecentStats, 5000);
 
     updateManualBlacklistFields();
     checkSession();

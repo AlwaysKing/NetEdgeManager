@@ -21,18 +21,19 @@ type pendingLogRecord struct {
 
 // LogCenter 集中缓存转发记录，并统一批量写入数据库。
 type LogCenter struct {
-	logger   *slog.Logger
-	store    *recordStore
-	now      func() time.Time
-	mu       sync.Mutex
-	pending  map[uint64]*pendingLogRecord
-	nextID   uint64
-	flushMu  sync.Mutex
-	closeMu  sync.Mutex
-	started  bool
-	cancel   context.CancelFunc
-	done     chan struct{}
-	closeErr error
+	logger     *slog.Logger
+	store      *recordStore
+	now        func() time.Time
+	mu         sync.Mutex
+	pending    map[uint64]*pendingLogRecord
+	nextID     uint64
+	flushMu    sync.Mutex
+	closeMu    sync.Mutex
+	commitHook func([]ForwardRecord)
+	started    bool
+	cancel     context.CancelFunc
+	done       chan struct{}
+	closeErr   error
 
 	flushInterval   time.Duration
 	retentionPeriod time.Duration
@@ -248,6 +249,9 @@ func (center *LogCenter) flushLocked() error {
 		center.mu.Unlock()
 		return err
 	}
+	if hook := center.commitHook; hook != nil {
+		hook(records)
+	}
 
 	center.mu.Lock()
 	for id, version := range versions {
@@ -264,4 +268,35 @@ func (center *LogCenter) pendingCount() int {
 	center.mu.Lock()
 	defer center.mu.Unlock()
 	return len(center.pending)
+}
+
+// SetCommitHook 设置记录成功写入后的非阻塞回调。
+func (center *LogCenter) SetCommitHook(hook func([]ForwardRecord)) {
+	center.flushMu.Lock()
+	defer center.flushMu.Unlock()
+	center.commitHook = hook
+}
+
+// RecordsAfterID 按记录 ID 升序读取增量记录。
+func (center *LogCenter) RecordsAfterID(afterID uint64, limit int) ([]ForwardRecord, error) {
+	center.flushMu.Lock()
+	defer center.flushMu.Unlock()
+	if err := center.flushLocked(); err != nil {
+		return nil, err
+	}
+	return center.store.recordsAfterID(afterID, limit)
+}
+
+// ActiveRuleConnectionCounts 返回当前进行中的流量转发连接数。
+func (center *LogCenter) ActiveRuleConnectionCounts() map[string]int64 {
+	center.mu.Lock()
+	defer center.mu.Unlock()
+	counts := make(map[string]int64)
+	for _, entry := range center.pending {
+		if entry.completed || entry.record.RuleKey == "" || entry.record.Result != RecordResultActive {
+			continue
+		}
+		counts[entry.record.RuleKey]++
+	}
+	return counts
 }

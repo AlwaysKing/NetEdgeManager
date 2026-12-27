@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"netedgemanager/internal/geoip"
 )
 
 func TestManagerForwardsTCPAndPropagatesHalfClose(t *testing.T) {
@@ -333,6 +335,7 @@ func TestManagerRestoresRuleWhenUpdateFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	expected.ID = snapshot[0].ID
+	expected.UID = snapshot[0].UID
 	if len(snapshot) != 1 || !reflect.DeepEqual(snapshot[0], expected) {
 		t.Fatalf("修改失败后规则快照 = %#v, want %#v", snapshot, original)
 	}
@@ -491,6 +494,74 @@ func TestManagerRegionRulesFailClosedUntilGeoIPLoaded(t *testing.T) {
 	if allowed, reason := manager.authorize([]int{1}, address); !allowed {
 		t.Fatalf("动态替换 GeoIP 后地区规则应按新数据匹配: %q", reason)
 	}
+}
+
+func TestManagerClientIPAllowedByRegions(t *testing.T) {
+	manager := NewManager(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	publicIP := "203.0.113.10"
+
+	if manager.ClientIPAllowedByRegions(publicIP, []string{"CN"}, true) {
+		t.Fatal("GeoIP 未就绪时公网地址应拒绝")
+	}
+	manager.SetGeoIP(fakeGeoLocator{
+		publicIP: geoip.Location{
+			Country:         "CN",
+			Subdivision:     "GD",
+			SubdivisionName: "Guangdong",
+			City:            "Shenzhen",
+		},
+	})
+	if !manager.ClientIPAllowedByRegions(publicIP, []string{"CN:GD"}, false) {
+		t.Fatal("符合允许省份的公网地址应放行")
+	}
+	if manager.ClientIPAllowedByRegions(publicIP, []string{"CN:Zhejiang", "US"}, false) {
+		t.Fatal("不在允许地区的公网地址应拒绝")
+	}
+	remoteLANIP := "172.31.254.254"
+	if !manager.ClientIPAllowedByRegions(remoteLANIP, nil, true) {
+		t.Fatal("开启局域网放行时内网地址应放行")
+	}
+	if manager.ClientIPAllowedByRegions(remoteLANIP, nil, false) {
+		t.Fatal("关闭局域网放行时内网地址应拒绝")
+	}
+	if !manager.ClientIPAllowedByRegions("127.0.0.1", []string{"US"}, false) ||
+		!manager.ClientIPAllowedByRegions("::1", []string{"US"}, false) {
+		t.Fatal("本机回环地址应始终放行")
+	}
+	for _, address := range localInterfaceTestAddresses(t) {
+		if !manager.ClientIPAllowedByRegions(address, []string{"US"}, false) {
+			t.Fatalf("本机网卡地址 %s 应始终放行", address)
+		}
+	}
+	if manager.ClientIPAllowedByRegions("not-an-ip", []string{"CN"}, true) {
+		t.Fatal("无效来源地址应拒绝")
+	}
+}
+
+func localInterfaceTestAddresses(t *testing.T) []string {
+	t.Helper()
+	addresses, err := net.InterfaceAddrs()
+	if err != nil {
+		t.Fatalf("读取本机网卡地址失败: %v", err)
+	}
+	result := make([]string, 0, len(addresses))
+	for _, address := range addresses {
+		var ip net.IP
+		switch value := address.(type) {
+		case *net.IPNet:
+			ip = value.IP
+		case *net.IPAddr:
+			ip = value.IP
+		}
+		if ip == nil || ip.IsUnspecified() {
+			continue
+		}
+		result = append(result, ip.String())
+	}
+	if len(result) == 0 {
+		t.Fatal("未找到可测试的本机网卡地址")
+	}
+	return result
 }
 
 func TestManagerRejectsUnknownProtectionReference(t *testing.T) {

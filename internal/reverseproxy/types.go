@@ -152,6 +152,7 @@ type SiteView struct {
 // ProxyRule 描述站点下的一条子域名转发规则。
 type ProxyRule struct {
 	ID                 int       `json:"id"`
+	UID                string    `json:"uid,omitempty"`
 	SiteID             int       `json:"site_id"`
 	Subdomain          string    `json:"subdomain"`
 	Domains            []string  `json:"domains"`

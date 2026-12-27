@@ -3,6 +3,7 @@ package forward
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -127,6 +128,54 @@ func TestAdminLoginProtectionConfigNormalization(t *testing.T) {
 	config.AdminLoginProtection.AutoBan.DurationSeconds = MaxAdminLoginAutoBanDurationSeconds + 1
 	if err := config.normalizeAndValidate(); err == nil || !strings.Contains(err.Error(), "auto_ban duration_seconds") {
 		t.Fatalf("无效登录封禁时长 error = %v", err)
+	}
+}
+
+func TestAdminLoginRegionProtectionConfigNormalization(t *testing.T) {
+	config := Config{AdminPort: 9090}
+	if err := config.normalizeAndValidate(); err != nil {
+		t.Fatalf("normalizeAndValidate() error = %v", err)
+	}
+	if config.AdminLoginRegionProtection.Enabled ||
+		len(config.AdminLoginRegionProtection.AllowedRegions) != 0 ||
+		!config.AdminLoginRegionProtection.AllowLAN {
+		t.Fatalf("默认管理面板登录区域保护 = %#v", config.AdminLoginRegionProtection)
+	}
+
+	config.AdminLoginRegionProtection = AdminLoginRegionProtectionConfig{
+		Enabled: true,
+		AllowedRegions: []string{
+			" cn:gd:shenzhen ",
+			"CN:GD",
+			"us",
+			"OTHER",
+			"CN:GD",
+		},
+		AllowLAN: false,
+	}
+	if err := config.normalizeAndValidate(); err != nil {
+		t.Fatalf("normalizeAndValidate() error = %v", err)
+	}
+	want := []string{"CN:GD:shenzhen", "CN:GD", "US", "OTHER"}
+	if !slices.Equal(config.AdminLoginRegionProtection.AllowedRegions, want) ||
+		config.AdminLoginRegionProtection.AllowLAN {
+		t.Fatalf("规范化登录区域保护 = %#v, want regions %#v", config.AdminLoginRegionProtection, want)
+	}
+
+	config.AdminLoginRegionProtection = AdminLoginRegionProtectionConfig{Enabled: true}
+	if err := config.normalizeAndValidate(); err != nil {
+		t.Fatalf("开启后空地区列表应表示不限制: %v", err)
+	}
+	if len(config.AdminLoginRegionProtection.AllowedRegions) != 0 ||
+		!config.AdminLoginRegionProtection.AllowLAN {
+		t.Fatalf("空地区列表配置 = %#v", config.AdminLoginRegionProtection)
+	}
+	config.AdminLoginRegionProtection = AdminLoginRegionProtectionConfig{
+		Enabled:        true,
+		AllowedRegions: []string{"invalid-region"},
+	}
+	if err := config.normalizeAndValidate(); err == nil || !strings.Contains(err.Error(), "allowed_regions") {
+		t.Fatalf("无效地区 error = %v", err)
 	}
 }
 
@@ -502,6 +551,11 @@ func TestSaveConfigRoundTrip(t *testing.T) {
 				DurationSeconds: 3600,
 			},
 		},
+		AdminLoginRegionProtection: AdminLoginRegionProtectionConfig{
+			Enabled:        true,
+			AllowedRegions: []string{"CN:GD", "US"},
+			AllowLAN:       false,
+		},
 		Rules: []Rule{{
 			LocalPort:         8080,
 			Target:            "127.0.0.1:9000",
@@ -539,6 +593,11 @@ func TestSaveConfigRoundTrip(t *testing.T) {
 	}
 	if loaded.AdminLoginProtection != config.AdminLoginProtection {
 		t.Fatalf("loaded admin login protection = %#v, want %#v", loaded.AdminLoginProtection, config.AdminLoginProtection)
+	}
+	if loaded.AdminLoginRegionProtection.Enabled != config.AdminLoginRegionProtection.Enabled ||
+		!slices.Equal(loaded.AdminLoginRegionProtection.AllowedRegions, config.AdminLoginRegionProtection.AllowedRegions) ||
+		loaded.AdminLoginRegionProtection.AllowLAN != config.AdminLoginRegionProtection.AllowLAN {
+		t.Fatalf("loaded admin login region protection = %#v, want %#v", loaded.AdminLoginRegionProtection, config.AdminLoginRegionProtection)
 	}
 
 	tempFiles, err := filepath.Glob(filepath.Join(directory, ".config.json.tmp-*"))

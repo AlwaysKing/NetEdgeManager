@@ -727,8 +727,12 @@ func (manager *Manager) servePortRequest(
 		protectionIDs = route.protectionRuleIDs
 		protectionScope = route.protectionScope
 		record.record.RuleID = route.rule.ID
+		record.record.RuleKey = forward.ReverseProxyRuleKey(route.rule.UID)
+		record.record.SiteID = route.site.ID
+		record.record.SiteName = route.site.Name
 		record.record.RuleName = reverseProxyRecordRuleName(route.site, route.rule)
 		record.record.Target = route.rule.Upstream
+		defer manager.trackActiveRuleRequest(record.record.RuleKey)()
 	} else if matchedSite, exists := table.siteForHost(host); exists {
 		fallbackSite = matchedSite
 		site = matchedSite

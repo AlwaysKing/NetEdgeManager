@@ -20,6 +20,7 @@ import (
 	"netedgemanager/internal/forward"
 	"netedgemanager/internal/geoip"
 	"netedgemanager/internal/reverseproxy"
+	"netedgemanager/internal/stats"
 )
 
 const (
@@ -109,6 +110,13 @@ func main() {
 	} else if initialization.Created {
 		logger.Info("未找到配置，已在数据库中创建默认配置", "database", databasePath, "admin_port", config.AdminPort)
 	}
+	if forward.AssignRuleUIDs(config.Rules) {
+		if err := database.SaveConfig(config); err != nil {
+			logger.Error("持久化流量转发规则标识失败", "error", err)
+			_ = database.Close()
+			os.Exit(1)
+		}
+	}
 
 	recordDatabasePath := paths.recordDatabase
 	recordDatabase, err := forward.OpenRecordDatabase(recordDatabasePath)
@@ -139,8 +147,36 @@ func main() {
 	} else {
 		logger.Warn("现有 GeoIP 城市数据库不可用，将在后台重新下载", "path", geoPath, "error", geoErr)
 	}
+
+	statsDatabasePath := stats.DatabasePath(paths.configDatabase)
+	statsDatabase, err := stats.OpenDatabase(statsDatabasePath)
+	if err != nil {
+		logger.Error("打开统计数据库失败", "database", statsDatabasePath, "error", err)
+		_ = manager.Close()
+		_ = recordDatabase.Close()
+		_ = database.Close()
+		os.Exit(1)
+	}
+	statsService := stats.NewService(statsDatabase, logger)
+	statsService.SetLocationResolver(manager.ClientLocationLabel)
+	statsService.SetRecordSource(func(afterID uint64, limit int) ([]forward.ForwardRecord, error) {
+		return forward.LoadRecordsAfterID(recordDatabase, afterID, limit)
+	})
+	statsService.AddActiveSnapshot(manager.ActiveRuleConnectionCounts)
+	if err := statsService.Start(); err != nil {
+		logger.Error("启动统计服务失败", "error", err)
+		_ = statsDatabase.Close()
+		_ = manager.Close()
+		_ = recordDatabase.Close()
+		_ = database.Close()
+		os.Exit(1)
+	}
+	manager.SetRecordCommitHook(statsService.Enqueue)
+
 	if err := manager.Start(config); err != nil {
 		logger.Error("启动端口转发失败", "error", err)
+		statsService.Stop()
+		_ = statsDatabase.Close()
 		_ = manager.Close()
 		_ = recordDatabase.Close()
 		_ = database.Close()
@@ -177,6 +213,7 @@ func main() {
 		_ = database.Close()
 		os.Exit(1)
 	}
+	statsService.AddActiveSnapshot(proxyManager.ActiveRuleRequestCounts)
 	proxyManager.SetAccessAuthProvider(accessAuthManager)
 	proxyManager.SetRecordProvider(manager)
 
@@ -238,6 +275,7 @@ func main() {
 	adminServer.SetCertificateManager(certificateManager)
 	adminServer.SetReverseProxyManager(proxyManager)
 	adminServer.SetDDNSManager(ddnsManager)
+	adminServer.SetStatsService(statsService)
 	if err := adminServer.Start(); err != nil {
 		logger.Error("启动管理页面失败", "error", err)
 		_ = ddnsManager.Close(context.Background())
@@ -276,9 +314,11 @@ func main() {
 	certificateErr := certificateManager.Close()
 	ddnsErr := ddnsManager.Close(shutdownContext)
 	managerErr := manager.Close()
+	statsService.Stop()
+	statsDatabaseErr := statsDatabase.Close()
 	recordDatabaseErr := recordDatabase.Close()
 	databaseErr := database.Close()
-	if err := errors.Join(adminErr, proxyErr, certificateErr, ddnsErr, managerErr, recordDatabaseErr, databaseErr); err != nil {
+	if err := errors.Join(adminErr, proxyErr, certificateErr, ddnsErr, managerErr, statsDatabaseErr, recordDatabaseErr, databaseErr); err != nil {
 		logger.Error("关闭失败", "error", err)
 		os.Exit(1)
 	}

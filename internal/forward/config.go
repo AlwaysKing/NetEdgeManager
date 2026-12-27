@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"netedgemanager/internal/geoip"
 )
 
 const (
@@ -33,12 +35,13 @@ const (
 type Config struct {
 	AdminPort int `json:"admin_port"`
 	// AdminProtectionRuleIDs 仅用于兼容旧配置读取，标准化后会清空且不再生效。
-	AdminProtectionRuleIDs []int                      `json:"admin_protection_rule_ids,omitempty"`
-	AdminPasswordHash      string                     `json:"admin_password_hash,omitempty"`
-	PersistentSessions     bool                       `json:"persistent_sessions,omitempty"`
-	AdminLoginProtection   AdminLoginProtectionConfig `json:"admin_login_protection"`
-	Rules                  []Rule                     `json:"rules"`
-	ProtectionRules        []ProtectionRule           `json:"protection_rules"`
+	AdminProtectionRuleIDs     []int                            `json:"admin_protection_rule_ids,omitempty"`
+	AdminPasswordHash          string                           `json:"admin_password_hash,omitempty"`
+	PersistentSessions         bool                             `json:"persistent_sessions,omitempty"`
+	AdminLoginProtection       AdminLoginProtectionConfig       `json:"admin_login_protection"`
+	AdminLoginRegionProtection AdminLoginRegionProtectionConfig `json:"admin_login_region_protection"`
+	Rules                      []Rule                           `json:"rules"`
+	ProtectionRules            []ProtectionRule                 `json:"protection_rules"`
 }
 
 // AdminLoginProtectionConfig 描述管理面板独立登录失败保护设置。
@@ -53,6 +56,13 @@ type AdminLoginProtectionConfig struct {
 type AdminLoginAutoBanConfig struct {
 	Enabled         bool `json:"enabled"`
 	DurationSeconds int  `json:"duration_seconds"`
+}
+
+// AdminLoginRegionProtectionConfig 描述管理面板只允许指定地区登录的保护设置。
+type AdminLoginRegionProtectionConfig struct {
+	Enabled        bool     `json:"enabled"`
+	AllowedRegions []string `json:"allowed_regions"`
+	AllowLAN       bool     `json:"allow_lan"`
 }
 
 // DefaultAdminLoginProtectionConfig 返回管理面板登录保护的默认配置。
@@ -97,6 +107,41 @@ func NormalizeAndValidateAdminLoginProtection(config *AdminLoginProtectionConfig
 	return nil
 }
 
+// DefaultAdminLoginRegionProtectionConfig 返回管理面板登录区域保护的默认配置。
+func DefaultAdminLoginRegionProtectionConfig() AdminLoginRegionProtectionConfig {
+	return AdminLoginRegionProtectionConfig{
+		AllowedRegions: []string{},
+		AllowLAN:       true,
+	}
+}
+
+// NormalizeAndValidateAdminLoginRegionProtection 标准化并校验管理面板登录区域保护配置。
+func NormalizeAndValidateAdminLoginRegionProtection(config *AdminLoginRegionProtectionConfig) error {
+	if config == nil {
+		return nil
+	}
+	if len(config.AllowedRegions) == 0 {
+		config.AllowedRegions = []string{}
+		config.AllowLAN = true
+	} else {
+		normalized := make([]string, 0, len(config.AllowedRegions))
+		seen := make(map[string]struct{}, len(config.AllowedRegions))
+		for _, value := range config.AllowedRegions {
+			region, err := geoip.NormalizeRegion(value)
+			if err != nil {
+				return fmt.Errorf("allowed_regions 包含无效地区 %q: %w", value, err)
+			}
+			if _, duplicate := seen[region]; duplicate {
+				continue
+			}
+			seen[region] = struct{}{}
+			normalized = append(normalized, region)
+		}
+		config.AllowedRegions = normalized
+	}
+	return nil
+}
+
 // UsesRegionConditions 返回防护规则是否使用了地区条件。
 func (config Config) UsesRegionConditions() bool {
 	return protectionRulesUseRegion(config.ProtectionRules)
@@ -115,6 +160,7 @@ type RuleMapping struct {
 // Rule 描述一组共享状态和防护规则引用的端口映射。
 type Rule struct {
 	ID                int           `json:"id,omitempty"`
+	UID               string        `json:"uid,omitempty"`
 	Name              string        `json:"name"`
 	Mappings          []RuleMapping `json:"mappings"`
 	Disabled          bool          `json:"disabled"`
@@ -244,6 +290,9 @@ func (config *Config) normalizeAndValidate() error {
 	}
 	if err := NormalizeAndValidateAdminLoginProtection(&config.AdminLoginProtection); err != nil {
 		return fmt.Errorf("admin_login_protection 无效: %w", err)
+	}
+	if err := NormalizeAndValidateAdminLoginRegionProtection(&config.AdminLoginRegionProtection); err != nil {
+		return fmt.Errorf("admin_login_region_protection 无效: %w", err)
 	}
 
 	protectionRules, err := normalizeAndValidateProtectionRules(config.ProtectionRules)

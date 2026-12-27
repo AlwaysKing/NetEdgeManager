@@ -36,6 +36,7 @@ func newReverseProxyRequestRecord(manager *Manager, runtime *portRuntime, reques
 			Kind:      forward.RecordKindReverseProxy,
 			LocalPort: runtime.port,
 			Client:    request.RemoteAddr,
+			Path:      request.URL.Path,
 			Detail:    strings.TrimSpace(request.Method + " " + host),
 		},
 	}
@@ -84,6 +85,8 @@ func (record *reverseProxyRequestRecord) finish(result string, detail string) {
 	final.Download = record.download.Load()
 	final.DurationMS = time.Since(final.StartedAt).Milliseconds()
 	final.Result = result
+	final.StatusCode = record.status
+	final.Reason = strings.TrimSpace(detail)
 	parts := make([]string, 0, 3)
 	if final.Detail != "" {
 		parts = append(parts, final.Detail)

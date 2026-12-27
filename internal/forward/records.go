@@ -74,6 +74,12 @@ type ForwardRecord struct {
 	Protocol           string    `json:"protocol,omitempty"`
 	RuleID             int       `json:"rule_id"`
 	RuleName           string    `json:"rule_name"`
+	RuleKey            string    `json:"rule_key,omitempty"`
+	SiteID             int       `json:"site_id,omitempty"`
+	SiteName           string    `json:"site_name,omitempty"`
+	StatusCode         int       `json:"status_code,omitempty"`
+	Path               string    `json:"path,omitempty"`
+	Reason             string    `json:"reason,omitempty"`
 	LocalPort          int       `json:"local_port"`
 	Client             string    `json:"client"`
 	ClientLocation     string    `json:"client_location,omitempty"`
@@ -181,12 +187,18 @@ func (store *recordStore) add(record ForwardRecord) (uint64, error) {
 	record.Protocol = normalizedRecordProtocol(record.Protocol)
 	if store.database != nil {
 		result, err := store.database.sqlDB.Exec(
-			`INSERT INTO forward_records (started_at, kind, protocol, rule_id, rule_name, local_port, client, target, upload, download, duration_ms, result, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO forward_records (started_at, kind, protocol, rule_id, rule_name, rule_key, site_id, site_name, status_code, path, reason, local_port, client, target, upload, download, duration_ms, result, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			record.StartedAt.UnixMilli(),
 			record.Kind,
 			record.Protocol,
 			record.RuleID,
 			record.RuleName,
+			record.RuleKey,
+			record.SiteID,
+			record.SiteName,
+			record.StatusCode,
+			record.Path,
+			record.Reason,
 			record.LocalPort,
 			record.Client,
 			record.Target,
@@ -277,6 +289,66 @@ func (store *recordStore) maxID() (uint64, error) {
 	return store.nextID, nil
 }
 
+func (store *recordStore) recordsAfterID(afterID uint64, limit int) ([]ForwardRecord, error) {
+	if limit < 1 {
+		limit = 500
+	}
+	if store.database != nil {
+		rows, err := store.database.sqlDB.Query(
+			`SELECT id, started_at, kind, protocol, rule_id, rule_name, rule_key, site_id, site_name, status_code, path, reason, local_port, client, target, upload, download, duration_ms, result, detail FROM forward_records WHERE id > ? ORDER BY id ASC LIMIT ?`,
+			int64(afterID),
+			limit,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("读取增量转发记录失败: %w", err)
+		}
+		defer rows.Close()
+		records := make([]ForwardRecord, 0, limit)
+		for rows.Next() {
+			var record ForwardRecord
+			var startedAt int64
+			if err := rows.Scan(&record.ID, &startedAt, &record.Kind, &record.Protocol, &record.RuleID, &record.RuleName, &record.RuleKey, &record.SiteID, &record.SiteName, &record.StatusCode, &record.Path, &record.Reason, &record.LocalPort, &record.Client, &record.Target, &record.Upload, &record.Download, &record.DurationMS, &record.Result, &record.Detail); err != nil {
+				return nil, fmt.Errorf("读取增量转发记录失败: %w", err)
+			}
+			record.StartedAt = time.UnixMilli(startedAt)
+			record.Kind = normalizedRecordKind(record.Kind)
+			record.Protocol = normalizedRecordProtocol(record.Protocol)
+			records = append(records, record)
+		}
+		if err := rows.Err(); err != nil {
+			return nil, fmt.Errorf("遍历增量转发记录失败: %w", err)
+		}
+		return records, nil
+	}
+
+	store.mu.Lock()
+	snapshot := append([]ForwardRecord(nil), store.records...)
+	store.mu.Unlock()
+	sort.Slice(snapshot, func(left, right int) bool {
+		return snapshot[left].ID < snapshot[right].ID
+	})
+	records := make([]ForwardRecord, 0, limit)
+	for _, record := range snapshot {
+		if record.ID <= afterID {
+			continue
+		}
+		records = append(records, record)
+		if len(records) >= limit {
+			break
+		}
+	}
+	return records, nil
+}
+
+// LoadRecordsAfterID 按记录 ID 升序读取转发记录，供统计服务回补使用。
+func LoadRecordsAfterID(database *RecordDatabase, afterID uint64, limit int) ([]ForwardRecord, error) {
+	if database == nil {
+		return nil, nil
+	}
+	store := newDatabaseRecordStore(database)
+	return store.recordsAfterID(afterID, limit)
+}
+
 func (store *recordStore) upsertBatch(records []ForwardRecord) error {
 	if len(records) == 0 {
 		return nil
@@ -288,7 +360,7 @@ func (store *recordStore) upsertBatch(records []ForwardRecord) error {
 		}
 		defer transaction.Rollback()
 		statement, err := transaction.Prepare(
-			`INSERT INTO forward_records (id, started_at, kind, protocol, rule_id, rule_name, local_port, client, target, upload, download, duration_ms, result, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET started_at = excluded.started_at, kind = excluded.kind, protocol = excluded.protocol, rule_id = excluded.rule_id, rule_name = excluded.rule_name, local_port = excluded.local_port, client = excluded.client, target = excluded.target, upload = excluded.upload, download = excluded.download, duration_ms = excluded.duration_ms, result = excluded.result, detail = excluded.detail`,
+			`INSERT INTO forward_records (id, started_at, kind, protocol, rule_id, rule_name, rule_key, site_id, site_name, status_code, path, reason, local_port, client, target, upload, download, duration_ms, result, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET started_at = excluded.started_at, kind = excluded.kind, protocol = excluded.protocol, rule_id = excluded.rule_id, rule_name = excluded.rule_name, rule_key = excluded.rule_key, site_id = excluded.site_id, site_name = excluded.site_name, status_code = excluded.status_code, path = excluded.path, reason = excluded.reason, local_port = excluded.local_port, client = excluded.client, target = excluded.target, upload = excluded.upload, download = excluded.download, duration_ms = excluded.duration_ms, result = excluded.result, detail = excluded.detail`,
 		)
 		if err != nil {
 			return fmt.Errorf("准备转发记录写入失败: %w", err)
@@ -306,6 +378,12 @@ func (store *recordStore) upsertBatch(records []ForwardRecord) error {
 				record.Protocol,
 				record.RuleID,
 				record.RuleName,
+				record.RuleKey,
+				record.SiteID,
+				record.SiteName,
+				record.StatusCode,
+				record.Path,
+				record.Reason,
 				record.LocalPort,
 				record.Client,
 				record.Target,
@@ -414,7 +492,7 @@ func (store *recordStore) queryDatabase(query ForwardRecordQuery) (ForwardRecord
 
 	queryArgs := append(append([]any(nil), args...), query.PageSize, offset)
 	rows, err := store.database.sqlDB.Query(
-		`SELECT id, started_at, kind, protocol, rule_id, rule_name, local_port, client, target, upload, download, duration_ms, result, detail FROM forward_records `+whereClause+` ORDER BY started_at DESC, id DESC LIMIT ? OFFSET ?`,
+		`SELECT id, started_at, kind, protocol, rule_id, rule_name, rule_key, site_id, site_name, status_code, path, reason, local_port, client, target, upload, download, duration_ms, result, detail FROM forward_records `+whereClause+` ORDER BY started_at DESC, id DESC LIMIT ? OFFSET ?`,
 		queryArgs...,
 	)
 	if err != nil {
@@ -426,7 +504,7 @@ func (store *recordStore) queryDatabase(query ForwardRecordQuery) (ForwardRecord
 	for rows.Next() {
 		var record ForwardRecord
 		var startedAt int64
-		if err := rows.Scan(&record.ID, &startedAt, &record.Kind, &record.Protocol, &record.RuleID, &record.RuleName, &record.LocalPort, &record.Client, &record.Target, &record.Upload, &record.Download, &record.DurationMS, &record.Result, &record.Detail); err != nil {
+		if err := rows.Scan(&record.ID, &startedAt, &record.Kind, &record.Protocol, &record.RuleID, &record.RuleName, &record.RuleKey, &record.SiteID, &record.SiteName, &record.StatusCode, &record.Path, &record.Reason, &record.LocalPort, &record.Client, &record.Target, &record.Upload, &record.Download, &record.DurationMS, &record.Result, &record.Detail); err != nil {
 			return ForwardRecordPage{}, fmt.Errorf("读取转发记录失败: %w", err)
 		}
 		record.StartedAt = time.UnixMilli(startedAt)

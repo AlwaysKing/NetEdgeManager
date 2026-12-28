@@ -243,6 +243,38 @@ func ensureStatsSchema(sqlDB *sql.DB) error {
 			detail TEXT NOT NULL DEFAULT '',
 			updated_at INTEGER NOT NULL DEFAULT 0
 		)`,
+		`CREATE TABLE IF NOT EXISTS stat_process_15s (
+			sampled_at INTEGER PRIMARY KEY,
+			cpu_percent REAL NOT NULL DEFAULT 0,
+			memory_bytes INTEGER NOT NULL DEFAULT 0
+		)`,
+		`CREATE TABLE IF NOT EXISTS stat_process_hourly (
+			bucket_start INTEGER PRIMARY KEY,
+			cpu_avg REAL NOT NULL DEFAULT 0,
+			cpu_min REAL NOT NULL DEFAULT 0,
+			cpu_max REAL NOT NULL DEFAULT 0,
+			cpu_min_at INTEGER NOT NULL DEFAULT 0,
+			cpu_max_at INTEGER NOT NULL DEFAULT 0,
+			memory_avg REAL NOT NULL DEFAULT 0,
+			memory_min INTEGER NOT NULL DEFAULT 0,
+			memory_max INTEGER NOT NULL DEFAULT 0,
+			memory_min_at INTEGER NOT NULL DEFAULT 0,
+			memory_max_at INTEGER NOT NULL DEFAULT 0,
+			sample_count INTEGER NOT NULL DEFAULT 0
+		)`,
+		`CREATE TABLE IF NOT EXISTS stat_process_anomaly (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			bucket_start INTEGER NOT NULL,
+			started_at INTEGER NOT NULL,
+			ended_at INTEGER NOT NULL,
+			metric TEXT NOT NULL,
+			direction TEXT NOT NULL,
+			baseline REAL NOT NULL DEFAULT 0,
+			value REAL NOT NULL DEFAULT 0,
+			value_at INTEGER NOT NULL DEFAULT 0,
+			sample_count INTEGER NOT NULL DEFAULT 0,
+			UNIQUE(bucket_start, metric, direction, started_at)
+		)`,
 		`CREATE TABLE IF NOT EXISTS stat_meta (
 			key TEXT PRIMARY KEY,
 			value TEXT NOT NULL
@@ -260,6 +292,7 @@ func ensureStatsSchema(sqlDB *sql.DB) error {
 		`CREATE INDEX IF NOT EXISTS idx_stat_ip_hourly_bucket ON stat_ip_hourly(bucket_start)`,
 		`CREATE INDEX IF NOT EXISTS idx_stat_uv_daily_day ON stat_uv_daily(day)`,
 		`CREATE INDEX IF NOT EXISTS idx_stat_rule_meta_kind ON stat_rule_meta(kind, site_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_stat_process_anomaly_bucket ON stat_process_anomaly(bucket_start)`,
 	}
 	for _, statement := range indexes {
 		if _, err := sqlDB.Exec(statement); err != nil {

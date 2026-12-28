@@ -23,9 +23,13 @@ const (
 	serviceCatchUpInterval   = 5 * time.Second
 	serviceRollupInterval    = 15 * time.Second
 	serviceRetentionInterval = 1 * time.Hour
+	processSampleInterval    = 15 * time.Second
+	processRawRetention      = 7 * 24 * time.Hour
+	processArchiveRetention  = 90 * 24 * time.Hour
 	serviceBackfillBatch     = 500
 	serviceCatchUpChunks     = 8
 	lastScannedMetaKey       = "last_scanned_id"
+	lastProcessArchiveKey    = "last_process_archive_hour"
 )
 
 var latencyBoundaries = []int64{10, 50, 100, 250, 500, 1000, 2000, 5000, 10000, 30000}
@@ -182,6 +186,7 @@ type Service struct {
 	locationResolver func(string) string
 	recordSource     func(afterID uint64, limit int) ([]forward.ForwardRecord, error)
 	activeSnapshots  []func() map[string]int64
+	processCollector processMetricCollector
 
 	queueMu sync.Mutex
 	queue   []forward.ForwardRecord
@@ -262,6 +267,14 @@ func (service *Service) Start() error {
 	service.started = true
 	service.stopCh = make(chan struct{})
 	service.doneCh = make(chan struct{})
+	if service.processCollector == nil {
+		collector, err := newOSProcessMetricCollector()
+		if err != nil {
+			service.logger.Warn("初始化进程指标采集失败", "error", err)
+		} else {
+			service.processCollector = collector
+		}
+	}
 	service.lifecycleMu.Unlock()
 
 	service.lastScanned = service.loadMetaUint(lastScannedMetaKey)
@@ -277,6 +290,7 @@ func (service *Service) run() {
 	ticker := time.NewTicker(serviceFlushInterval)
 	defer ticker.Stop()
 	lastSample := time.Time{}
+	lastProcessSample := time.Now()
 	lastCatchUp := time.Now()
 	lastRollup := time.Now()
 	lastRetention := time.Time{}
@@ -288,6 +302,10 @@ func (service *Service) run() {
 			if now.Sub(lastSample) >= serviceSampleInterval {
 				service.samplePeaks(now, peaks)
 				lastSample = now
+			}
+			if now.Sub(lastProcessSample) >= processSampleInterval {
+				service.sampleProcessMetrics(now)
+				lastProcessSample = now
 			}
 			if err := service.flushQueue(peaks); err != nil {
 				service.logger.Error("写入统计数据失败", "error", err)
@@ -304,9 +322,15 @@ func (service *Service) run() {
 				if err := service.rollup(now); err != nil {
 					service.logger.Error("汇总统计时间桶失败", "error", err)
 				}
+				if err := service.rollupProcessSamples(now); err != nil {
+					service.logger.Error("汇总进程资源统计失败", "error", err)
+				}
 				lastRollup = now
 			}
 			if now.Sub(lastRetention) >= serviceRetentionInterval {
+				if err := service.rollupProcessSamples(now); err != nil {
+					service.logger.Error("清理前归档进程资源统计失败", "error", err)
+				}
 				if err := service.prune(now); err != nil {
 					service.logger.Warn("清理过期统计失败", "error", err)
 				}
@@ -900,6 +924,8 @@ func (service *Service) prune(now time.Time) error {
 	ipCutoff := now.Unix() - ipHourlyRetention
 	pathCutoff := now.Unix() - pathHourlyRetention
 	progressCutoff := now.Unix() - progressRetention
+	processRawCutoff := now.Add(-processRawRetention).Unix()
+	processArchiveCutoff := now.Add(-processArchiveRetention).Unix()
 	dayCutoff := now.AddDate(0, 0, -365).Local().Format("2006-01-02")
 	transaction, err := service.db.sqlDB.Begin()
 	if err != nil {
@@ -921,6 +947,9 @@ func (service *Service) prune(now time.Time) error {
 		{`DELETE FROM stat_path_hourly WHERE bucket_start < ?`, []any{pathCutoff}},
 		{`DELETE FROM stat_forward_progress WHERE started_at < ? AND completed = 1`, []any{progressCutoff}},
 		{`DELETE FROM stat_seen_records WHERE processed_at < ?`, []any{progressCutoff}},
+		{`DELETE FROM stat_process_15s WHERE sampled_at < ?`, []any{processRawCutoff}},
+		{`DELETE FROM stat_process_hourly WHERE bucket_start < ?`, []any{processArchiveCutoff}},
+		{`DELETE FROM stat_process_anomaly WHERE bucket_start < ?`, []any{processArchiveCutoff}},
 	}
 	for _, item := range statements {
 		if _, err := transaction.Exec(item.sql, item.args...); err != nil {

@@ -101,6 +101,11 @@ func TestStatsAPIEndpoints(t *testing.T) {
 		len(activityRule.TopIPs1h) != 1 || activityRule.TopIPs1h[0].IP != "203.0.113.8" {
 		t.Fatalf("近 5 分钟/近 1 小时响应 = %#v", activityRule)
 	}
+	var processMetrics stats.ProcessMetrics
+	requestJSON("/api/stats/process?range=24h", &processMetrics)
+	if processMetrics.Granularity != "30s" || processMetrics.BucketSeconds != 30 {
+		t.Fatalf("进程资源统计响应 = %#v", processMetrics)
+	}
 
 	var rules struct {
 		Rules      []stats.RuleAggregate `json:"rules"`

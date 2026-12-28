@@ -137,6 +137,29 @@ func (server *Server) handleStatsRecentActivity(writer http.ResponseWriter, requ
 	writeJSON(writer, http.StatusOK, activity)
 }
 
+func (server *Server) handleStatsProcess(writer http.ResponseWriter, request *http.Request) {
+	writer.Header().Set("Cache-Control", "no-store")
+	if request.Method != http.MethodGet {
+		writer.Header().Set("Allow", http.MethodGet)
+		writeError(writer, http.StatusMethodNotAllowed, "不支持的请求方法")
+		return
+	}
+	if !server.requireStatsService(writer) {
+		return
+	}
+	from, to, err := parseStatsTimeRange(request, 24*time.Hour)
+	if err != nil {
+		writeError(writer, http.StatusBadRequest, err.Error())
+		return
+	}
+	metrics, err := server.statsService.ProcessMetrics(from, to)
+	if err != nil {
+		writeError(writer, http.StatusInternalServerError, fmt.Sprintf("读取进程资源统计失败: %v", err))
+		return
+	}
+	writeJSON(writer, http.StatusOK, metrics)
+}
+
 func (server *Server) handleStatsRule(writer http.ResponseWriter, request *http.Request) {
 	writer.Header().Set("Cache-Control", "no-store")
 	if request.Method != http.MethodGet {

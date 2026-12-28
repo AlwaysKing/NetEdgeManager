@@ -632,18 +632,20 @@ func (manager *Manager) CreateRule(siteID int, input RuleInput) (RuleView, error
 	}
 	oldRules := manager.sortedRulesForSiteLocked(siteID)
 	rule := ProxyRule{
-		SiteID:             siteID,
-		UID:                forward.EnsureRuleUID(""),
-		Subdomain:          input.Subdomain,
-		Domains:            append([]string(nil), input.Domains...),
-		Upstream:           input.Upstream,
-		Disabled:           input.Disabled,
-		RewriteHost:        input.RewriteHost,
-		XForwarded:         cloneOptionalBool(input.XForwarded),
-		InsecureSkipVerify: input.InsecureSkipVerify,
-		UpstreamHTTP2:      input.UpstreamHTTP2,
-		DNSSync:            input.DNSSync,
-		ProtectionRuleIDs:  append([]int(nil), input.ProtectionRuleIDs...),
+		SiteID:                siteID,
+		UID:                   forward.EnsureRuleUID(""),
+		Subdomain:             input.Subdomain,
+		Domains:               append([]string(nil), input.Domains...),
+		Upstream:              input.Upstream,
+		Disabled:              input.Disabled,
+		RewriteHost:           input.RewriteHost,
+		XForwarded:            cloneOptionalBool(input.XForwarded),
+		InsecureSkipVerify:    input.InsecureSkipVerify,
+		UpstreamHTTP2:         input.UpstreamHTTP2,
+		DNSSync:               input.DNSSync,
+		CustomRequestHeaders:  cloneCustomHeaders(input.CustomRequestHeaders),
+		CustomResponseHeaders: cloneCustomHeaders(input.CustomResponseHeaders),
+		ProtectionRuleIDs:     append([]int(nil), input.ProtectionRuleIDs...),
 	}
 	now := time.Now()
 	rule.CreatedAt = now
@@ -1037,6 +1039,16 @@ func (manager *Manager) normalizeRule(rule *ProxyRule, site Site) error {
 		return err
 	}
 	rule.Upstream = upstream
+	customRequestHeaders, err := normalizeCustomHeaders(rule.CustomRequestHeaders, headerPhaseRequest)
+	if err != nil {
+		return err
+	}
+	rule.CustomRequestHeaders = customRequestHeaders
+	customResponseHeaders, err := normalizeCustomHeaders(rule.CustomResponseHeaders, headerPhaseResponse)
+	if err != nil {
+		return err
+	}
+	rule.CustomResponseHeaders = customResponseHeaders
 	protectionIDs, err := normalizeProtectionRuleIDs(rule.ProtectionRuleIDs)
 	if err != nil {
 		return err
@@ -1134,31 +1146,41 @@ func (manager *Manager) newReverseProxy(site Site, rule ProxyRule) (*httputil.Re
 	if err != nil {
 		return nil, fmt.Errorf("解析上游地址失败: %w", err)
 	}
-	proxy := httputil.NewSingleHostReverseProxy(target)
-	proxy.BufferPool = upstreamProxyBuffers
-	director := proxy.Director
-	proxy.Director = func(request *http.Request) {
-		inboundHost := request.Host
-		inboundTLS := request.TLS
-		director(request)
-		if rule.RewriteHost {
-			request.Host = target.Host
-		}
-		if rule.xForwardedEnabled() {
-			request.Header.Set("X-Forwarded-Host", inboundHost)
-			if inboundTLS != nil {
-				request.Header.Set("X-Forwarded-Proto", "https")
+	proxy := &httputil.ReverseProxy{
+		Rewrite: func(proxyRequest *httputil.ProxyRequest) {
+			inbound := proxyRequest.In
+			responseStateFromRequest(inbound).markUpstreamStart()
+			proxyRequest.SetURL(target)
+			if rule.RewriteHost {
+				proxyRequest.Out.Host = target.Host
 			} else {
-				request.Header.Set("X-Forwarded-Proto", "http")
+				proxyRequest.Out.Host = inbound.Host
 			}
-		} else {
-			request.Header.Del("X-Forwarded-For")
-			request.Header.Del("X-Forwarded-Host")
-			request.Header.Del("X-Forwarded-Proto")
-			// ReverseProxy interprets a nil value as explicit suppression of X-Forwarded-For.
-			request.Header["X-Forwarded-For"] = nil
-		}
+			if rule.xForwardedEnabled() {
+				proxyRequest.Out.Header["X-Forwarded-For"] = append([]string(nil), inbound.Header.Values("X-Forwarded-For")...)
+				proxyRequest.SetXForwarded()
+			}
+			if forwarded, exists := inbound.Header["Forwarded"]; exists {
+				proxyRequest.Out.Header["Forwarded"] = append([]string(nil), forwarded...)
+			}
+			fallbackContext := headerVariableContext{request: inbound, phase: headerPhaseRequest}
+			for _, header := range rule.CustomRequestHeaders {
+				value, expandErr := expandHeaderValue(header.Value, fallbackContext)
+				if expandErr != nil {
+					manager.logger.Warn(
+						"反向代理自定义请求头展开失败",
+						"site_id", site.ID,
+						"rule_id", rule.ID,
+						"header", header.Name,
+						"error", expandErr,
+					)
+					continue
+				}
+				proxyRequest.Out.Header.Set(header.Name, value)
+			}
+		},
 	}
+	proxy.BufferPool = upstreamProxyBuffers
 	baseTransport := manager.transport
 	if rule.UpstreamHTTP2 {
 		baseTransport = manager.transportHTTP2
@@ -1183,9 +1205,32 @@ func (manager *Manager) newReverseProxy(site Site, rule ProxyRule) (*httputil.Re
 		proxy.Transport = transport
 	}
 	proxy.FlushInterval = proxyFlushInterval
+	proxy.ModifyResponse = func(response *http.Response) error {
+		if state := responseStateFromRequest(response.Request); state != nil {
+			state.recordUpstream(target.Host, response)
+			if state.claimResponseHeaderApplication() {
+				applyCustomResponseHeaders(
+					response.Header,
+					headerVariableContext{
+						request:    state.request,
+						statusCode: response.StatusCode,
+						upstream:   state.snapshot(),
+						startedAt:  state.startedAt,
+					},
+					rule.CustomResponseHeaders,
+					manager.logger,
+				)
+			}
+		}
+		return nil
+	}
 	proxy.ErrorHandler = func(writer http.ResponseWriter, request *http.Request, err error) {
 		if record, ok := request.Context().Value(reverseProxyRecordContextKey{}).(*reverseProxyRequestRecord); ok {
 			record.setUpstreamError(err)
+		}
+		if state := responseStateFromRequest(request); state != nil {
+			state.releaseResponseHeaderApplication()
+			state.recordUpstreamError(target.Host)
 		}
 		manager.logger.Error(
 			"反向代理上游请求失败",
@@ -1238,8 +1283,17 @@ func cloneSite(site Site) Site {
 func cloneRule(rule ProxyRule) ProxyRule {
 	rule.Domains = append([]string(nil), rule.Domains...)
 	rule.XForwarded = cloneOptionalBool(rule.XForwarded)
+	rule.CustomRequestHeaders = cloneCustomHeaders(rule.CustomRequestHeaders)
+	rule.CustomResponseHeaders = cloneCustomHeaders(rule.CustomResponseHeaders)
 	rule.ProtectionRuleIDs = append([]int(nil), rule.ProtectionRuleIDs...)
 	return rule
+}
+
+func cloneCustomHeaders(headers []CustomHeader) []CustomHeader {
+	if len(headers) == 0 {
+		return nil
+	}
+	return append([]CustomHeader(nil), headers...)
 }
 
 func cloneOptionalBool(value *bool) *bool {
@@ -1305,6 +1359,12 @@ func applyRulePatch(rule *ProxyRule, patch RulePatch) {
 	}
 	if patch.DNSSync != nil {
 		rule.DNSSync = *patch.DNSSync
+	}
+	if patch.CustomRequestHeaders != nil {
+		rule.CustomRequestHeaders = cloneCustomHeaders(*patch.CustomRequestHeaders)
+	}
+	if patch.CustomResponseHeaders != nil {
+		rule.CustomResponseHeaders = cloneCustomHeaders(*patch.CustomResponseHeaders)
 	}
 	if patch.ProtectionRuleIDs != nil {
 		rule.ProtectionRuleIDs = append([]int(nil), (*patch.ProtectionRuleIDs)...)

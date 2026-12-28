@@ -266,7 +266,13 @@ func TestReverseProxySiteAndRuleAPI(t *testing.T) {
 		"insecure_skip_verify": true,
 		"upstream_http2":       true,
 		"dns_sync":             true,
-		"protection_rule_ids":  []int{2, 0},
+		"custom_request_headers": []map[string]any{
+			{"name": "X-Real-IP", "value": "$remote_addr"},
+		},
+		"custom_response_headers": []map[string]any{
+			{"name": "X-Proxy-Status", "value": "$status"},
+		},
+		"protection_rule_ids": []int{2, 0},
 	})
 	if createRuleResponse.Code != http.StatusCreated {
 		t.Fatalf("POST rule status = %d, body = %s", createRuleResponse.Code, createRuleResponse.Body.String())
@@ -280,6 +286,12 @@ func TestReverseProxySiteAndRuleAPI(t *testing.T) {
 		!fake.createRuleInput.InsecureSkipVerify ||
 		!fake.createRuleInput.UpstreamHTTP2 ||
 		!fake.createRuleInput.DNSSync ||
+		len(fake.createRuleInput.CustomRequestHeaders) != 1 ||
+		fake.createRuleInput.CustomRequestHeaders[0].Name != "X-Real-IP" ||
+		fake.createRuleInput.CustomRequestHeaders[0].Value != "$remote_addr" ||
+		len(fake.createRuleInput.CustomResponseHeaders) != 1 ||
+		fake.createRuleInput.CustomResponseHeaders[0].Name != "X-Proxy-Status" ||
+		fake.createRuleInput.CustomResponseHeaders[0].Value != "$status" ||
 		len(fake.createRuleInput.ProtectionRuleIDs) != 2 {
 		t.Fatalf("create rule input = site %d %#v", fake.createRuleSiteID, fake.createRuleInput)
 	}
@@ -292,6 +304,12 @@ func TestReverseProxySiteAndRuleAPI(t *testing.T) {
 		"insecure_skip_verify": true,
 		"upstream_http2":       true,
 		"dns_sync":             true,
+		"custom_request_headers": []map[string]any{
+			{"name": "X-Trace", "value": "$request_uri"},
+		},
+		"custom_response_headers": []map[string]any{
+			{"name": "X-Upstream-Status", "value": "$upstream_status"},
+		},
 	})
 	if updateRuleResponse.Code != http.StatusOK {
 		t.Fatalf("PATCH rule status = %d, body = %s", updateRuleResponse.Code, updateRuleResponse.Body.String())
@@ -311,7 +329,13 @@ func TestReverseProxySiteAndRuleAPI(t *testing.T) {
 		fake.updateRulePatch.UpstreamHTTP2 == nil ||
 		!*fake.updateRulePatch.UpstreamHTTP2 ||
 		fake.updateRulePatch.DNSSync == nil ||
-		!*fake.updateRulePatch.DNSSync {
+		!*fake.updateRulePatch.DNSSync ||
+		fake.updateRulePatch.CustomRequestHeaders == nil ||
+		len(*fake.updateRulePatch.CustomRequestHeaders) != 1 ||
+		(*fake.updateRulePatch.CustomRequestHeaders)[0].Name != "X-Trace" ||
+		fake.updateRulePatch.CustomResponseHeaders == nil ||
+		len(*fake.updateRulePatch.CustomResponseHeaders) != 1 ||
+		(*fake.updateRulePatch.CustomResponseHeaders)[0].Value != "$upstream_status" {
 		t.Fatalf("update rule patch = site %d rule %d %#v", fake.updateRuleSiteID, fake.updateRuleID, fake.updateRulePatch)
 	}
 
@@ -356,6 +380,14 @@ func TestReverseProxyIndexPageContainsNavigation(t *testing.T) {
 		"reverseproxy-rule-list",
 		"reverseproxy-dialog",
 		"reverseproxy-rule-dialog",
+		"reverseproxy-rule-request-header-enabled",
+		"reverseproxy-rule-request-header-help",
+		"reverseproxy-rule-request-header-config",
+		"reverseproxy-rule-request-headers",
+		"reverseproxy-rule-response-header-enabled",
+		"reverseproxy-rule-response-header-help",
+		"reverseproxy-rule-response-header-config",
+		"reverseproxy-rule-response-headers",
 	} {
 		if !strings.Contains(content, expected) {
 			t.Fatalf("管理页面缺少 %q", expected)

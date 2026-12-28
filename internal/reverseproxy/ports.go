@@ -743,6 +743,11 @@ func (manager *Manager) servePortRequest(
 	} else {
 		record.record.RuleName = "未匹配站点"
 	}
+	if route != nil && len(route.rule.CustomResponseHeaders) > 0 {
+		responseState := newReverseProxyResponseState(record.record.StartedAt, request)
+		request = request.WithContext(context.WithValue(request.Context(), reverseProxyResponseStateKey{}, responseState))
+		writer = newCustomResponseHeaderWriter(writer, request, route.rule.CustomResponseHeaders, responseState, manager.logger)
+	}
 	allowed, requiresAuth, authRuleID, authRuleName, authConfig, reason := manager.authorizeRequest(
 		protectionIDs,
 		request.RemoteAddr,

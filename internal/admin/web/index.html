@@ -1007,6 +1007,10 @@
       overflow-wrap: anywhere;
     }
 
+    .header-variable-tooltip {
+      white-space: pre-line;
+    }
+
     .status,
     .behavior-badge,
     .result-badge,
@@ -3288,6 +3292,86 @@
       margin-top: 12px;
     }
 
+    .custom-header-toggles {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 18px;
+    }
+
+    .custom-header-help {
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      background: #fff;
+      box-shadow: none;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0;
+    }
+
+    .custom-header-help:hover {
+      color: var(--primary);
+      border-color: #bfdbfe;
+      background: #eff6ff;
+      transform: none;
+    }
+
+    .custom-header-config {
+      display: grid;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .custom-header-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .custom-header-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .custom-header-heading > button {
+      height: 30px;
+      padding: 0 10px;
+      font-size: 12px;
+    }
+
+    .custom-header-list {
+      display: grid;
+      gap: 6px;
+      max-height: 156px;
+      margin: -4px;
+      padding: 4px;
+      overflow-y: auto;
+    }
+
+    .custom-header-row {
+      display: grid;
+      grid-template-columns: minmax(150px, 0.8fr) minmax(0, 1.5fr) 32px;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .custom-header-row input {
+      height: 36px;
+      min-width: 0;
+      padding: 0 9px;
+    }
+
+    .custom-header-empty {
+      margin: 0;
+    }
+
     #reverseproxy-rule-dns-sync-field {
       margin-left: auto;
     }
@@ -3468,6 +3552,20 @@
         height: 18px;
         font-size: 16px;
         transform: rotate(90deg);
+      }
+
+      .custom-header-row {
+        grid-template-columns: minmax(0, 1fr) 32px;
+      }
+
+      .custom-header-row .custom-header-name,
+      .custom-header-row .custom-header-value {
+        grid-column: 1;
+      }
+
+      .custom-header-row .condition-remove {
+        grid-column: 2;
+        grid-row: 1 / span 2;
       }
 
       .proxy-listener-row,
@@ -5472,6 +5570,38 @@
             <span>DNS同步</span>
           </label>
         </div>
+        <div class="custom-header-toggles">
+          <label class="checkbox-inline">
+            <input id="reverseproxy-rule-request-header-enabled" type="checkbox">
+            <span>自定义请求头（发往上游）</span>
+          </label>
+          <label class="checkbox-inline">
+            <input id="reverseproxy-rule-response-header-enabled" type="checkbox">
+            <span>自定义响应头（返回客户端）</span>
+          </label>
+        </div>
+        <div id="reverseproxy-rule-request-header-config" class="custom-header-config" hidden>
+          <div class="custom-header-heading">
+            <span class="custom-header-label">
+              请求头列表
+              <button id="reverseproxy-rule-request-header-help" class="custom-header-help" type="button" aria-label="自定义请求头变量说明" aria-describedby="protection-tooltip">?</button>
+            </span>
+            <button id="reverseproxy-rule-request-header-add" class="secondary" type="button">添加请求头</button>
+          </div>
+          <div id="reverseproxy-rule-request-headers" class="custom-header-list"></div>
+          <p id="reverseproxy-rule-request-headers-empty" class="reference-empty custom-header-empty">未配置自定义请求头。</p>
+        </div>
+        <div id="reverseproxy-rule-response-header-config" class="custom-header-config" hidden>
+          <div class="custom-header-heading">
+            <span class="custom-header-label">
+              响应头列表
+              <button id="reverseproxy-rule-response-header-help" class="custom-header-help" type="button" aria-label="自定义响应头变量说明" aria-describedby="protection-tooltip">?</button>
+            </span>
+            <button id="reverseproxy-rule-response-header-add" class="secondary" type="button">添加响应头</button>
+          </div>
+          <div id="reverseproxy-rule-response-headers" class="custom-header-list"></div>
+          <p id="reverseproxy-rule-response-headers-empty" class="reference-empty custom-header-empty">未配置自定义响应头。</p>
+        </div>
         <div class="proxy-rule-domain-field">
           <span>作用域选择</span>
           <div id="reverseproxy-rule-domains" class="proxy-rule-domain-options"></div>
@@ -5916,6 +6046,18 @@
     const reverseProxyRuleUpstreamHTTP2Checkbox = document.querySelector("#reverseproxy-rule-upstream-http2");
     const reverseProxyRuleDNSSyncField = document.querySelector("#reverseproxy-rule-dns-sync-field");
     const reverseProxyRuleDNSSyncCheckbox = document.querySelector("#reverseproxy-rule-dns-sync");
+    const reverseProxyRuleRequestHeaderEnabledCheckbox = document.querySelector("#reverseproxy-rule-request-header-enabled");
+    const reverseProxyRuleRequestHeaderHelpButton = document.querySelector("#reverseproxy-rule-request-header-help");
+    const reverseProxyRuleRequestHeaderConfig = document.querySelector("#reverseproxy-rule-request-header-config");
+    const reverseProxyRuleRequestHeaders = document.querySelector("#reverseproxy-rule-request-headers");
+    const reverseProxyRuleRequestHeadersEmpty = document.querySelector("#reverseproxy-rule-request-headers-empty");
+    const reverseProxyRuleRequestHeaderAddButton = document.querySelector("#reverseproxy-rule-request-header-add");
+    const reverseProxyRuleResponseHeaderEnabledCheckbox = document.querySelector("#reverseproxy-rule-response-header-enabled");
+    const reverseProxyRuleResponseHeaderHelpButton = document.querySelector("#reverseproxy-rule-response-header-help");
+    const reverseProxyRuleResponseHeaderConfig = document.querySelector("#reverseproxy-rule-response-header-config");
+    const reverseProxyRuleResponseHeaders = document.querySelector("#reverseproxy-rule-response-headers");
+    const reverseProxyRuleResponseHeadersEmpty = document.querySelector("#reverseproxy-rule-response-headers-empty");
+    const reverseProxyRuleResponseHeaderAddButton = document.querySelector("#reverseproxy-rule-response-header-add");
     const reverseProxyRuleProtectionSelectMount = document.querySelector("#reverseproxy-rule-protection-select");
     const reverseProxyRuleProtectionAddButton = document.querySelector("#reverseproxy-rule-protection-add");
     const reverseProxyRuleProtectionList = document.querySelector("#reverseproxy-rule-protection-list");
@@ -10804,7 +10946,7 @@
       }
     }
 
-    function showRecordDetailTooltip(trigger, titleText, detail) {
+    function showRecordDetailTooltip(trigger, titleText, detail, detailClassName = "") {
       clearTooltipContext();
       protectionTooltip.replaceChildren();
       const title = document.createElement("div");
@@ -10812,13 +10954,16 @@
       title.textContent = titleText;
       const content = document.createElement("div");
       content.className = "status-tooltip-detail";
+      if (detailClassName) {
+        content.classList.add(detailClassName);
+      }
       content.textContent = detail;
       protectionTooltip.append(title, content);
       positionGlobalTooltip(trigger);
     }
 
-    function attachRecordDetailTooltip(trigger, titleText, detail) {
-      const show = () => showRecordDetailTooltip(trigger, titleText, detail);
+    function attachRecordDetailTooltip(trigger, titleText, detail, detailClassName = "") {
+      const show = () => showRecordDetailTooltip(trigger, titleText, detail, detailClassName);
       trigger.addEventListener("mouseenter", show);
       trigger.addEventListener("mouseleave", hideProtectionTooltip);
       trigger.addEventListener("focus", show);
@@ -11283,6 +11428,79 @@
         renderReverseProxyRuleProtectionPicker
       );
       renderReverseProxyRuleInheritedProtection();
+    }
+
+    function updateReverseProxyCustomHeaderEmptyState(list, empty) {
+      empty.hidden = list.children.length > 0;
+    }
+
+    function updateReverseProxyCustomHeaderVisibility(checkbox, config) {
+      config.hidden = !checkbox.checked;
+    }
+
+    function appendReverseProxyCustomHeaderRow(list, empty, header = {}, focus = false) {
+      const row = document.createElement("div");
+      row.className = "custom-header-row";
+
+      const nameInput = document.createElement("input");
+      nameInput.type = "text";
+      nameInput.className = "custom-header-name";
+      nameInput.placeholder = "X-Custom-Header";
+      nameInput.value = header?.name || "";
+      nameInput.setAttribute("aria-label", "Header 名称");
+
+      const valueInput = document.createElement("input");
+      valueInput.type = "text";
+      valueInput.className = "custom-header-value";
+      valueInput.placeholder = "$host 或固定值";
+      valueInput.value = header?.value || "";
+      valueInput.setAttribute("aria-label", "Header 值");
+
+      const removeButton = document.createElement("button");
+      removeButton.type = "button";
+      removeButton.className = "condition-remove";
+      removeButton.textContent = "×";
+      removeButton.title = "删除 Header";
+      removeButton.setAttribute("aria-label", "删除 Header");
+      removeButton.addEventListener("click", () => {
+        row.remove();
+        updateReverseProxyCustomHeaderEmptyState(list, empty);
+        setFormMessage(reverseProxyRuleFormMessage, "");
+      });
+
+      row.append(nameInput, valueInput, removeButton);
+      list.append(row);
+      updateReverseProxyCustomHeaderEmptyState(list, empty);
+      if (focus) {
+        nameInput.focus();
+      }
+    }
+
+    function renderReverseProxyCustomHeaders(list, empty, headers) {
+      list.replaceChildren();
+      for (const header of Array.isArray(headers) ? headers : []) {
+        appendReverseProxyCustomHeaderRow(list, empty, header);
+      }
+      updateReverseProxyCustomHeaderEmptyState(list, empty);
+    }
+
+    function readReverseProxyCustomHeaders(list, label) {
+      const headers = [];
+      const rows = Array.from(list.children);
+      for (let index = 0; index < rows.length; index++) {
+        const nameInput = rows[index].querySelector(".custom-header-name");
+        const valueInput = rows[index].querySelector(".custom-header-value");
+        const name = nameInput ? nameInput.value.trim() : "";
+        const value = valueInput ? valueInput.value.trim() : "";
+        if (!name && !value) {
+          continue;
+        }
+        if (!name) {
+          return { error: `${label}第 ${index + 1} 项缺少名称。` };
+        }
+        headers.push({ name, value });
+      }
+      return { headers };
     }
 
     function createReverseProxyProtectionRefs(entries) {
@@ -11792,6 +12010,20 @@
           http2Tag.className = "proxy-protection-tag";
           http2Tag.textContent = "上游 HTTP/2";
           upstreamCell.append(http2Tag);
+        }
+        const requestHeaderCount = Array.isArray(rule.custom_request_headers) ? rule.custom_request_headers.length : 0;
+        if (requestHeaderCount > 0) {
+          const requestHeaderTag = document.createElement("span");
+          requestHeaderTag.className = "proxy-protection-tag";
+          requestHeaderTag.textContent = `请求头 ${requestHeaderCount}`;
+          upstreamCell.append(requestHeaderTag);
+        }
+        const responseHeaderCount = Array.isArray(rule.custom_response_headers) ? rule.custom_response_headers.length : 0;
+        if (responseHeaderCount > 0) {
+          const responseHeaderTag = document.createElement("span");
+          responseHeaderTag.className = "proxy-protection-tag";
+          responseHeaderTag.textContent = `响应头 ${responseHeaderCount}`;
+          upstreamCell.append(responseHeaderTag);
         }
         row.append(upstreamCell);
         row.append(createReverseProxyRuleProtectionCell(site, rule));
@@ -12423,6 +12655,14 @@
         reverseProxyRuleDNSSyncCheckbox.checked = false;
         renderReverseProxyRuleDomainOptions();
       }
+      const requestHeaders = Array.isArray(rule?.custom_request_headers) ? rule.custom_request_headers : [];
+      const responseHeaders = Array.isArray(rule?.custom_response_headers) ? rule.custom_response_headers : [];
+      reverseProxyRuleRequestHeaderEnabledCheckbox.checked = requestHeaders.length > 0;
+      reverseProxyRuleResponseHeaderEnabledCheckbox.checked = responseHeaders.length > 0;
+      updateReverseProxyCustomHeaderVisibility(reverseProxyRuleRequestHeaderEnabledCheckbox, reverseProxyRuleRequestHeaderConfig);
+      updateReverseProxyCustomHeaderVisibility(reverseProxyRuleResponseHeaderEnabledCheckbox, reverseProxyRuleResponseHeaderConfig);
+      renderReverseProxyCustomHeaders(reverseProxyRuleRequestHeaders, reverseProxyRuleRequestHeadersEmpty, requestHeaders);
+      renderReverseProxyCustomHeaders(reverseProxyRuleResponseHeaders, reverseProxyRuleResponseHeadersEmpty, responseHeaders);
       updateReverseProxyRuleDNSSyncAvailability();
       renderReverseProxyRuleProtectionPicker();
       reverseProxyRuleDialog.showModal();
@@ -12452,6 +12692,22 @@
       if (!upstream) {
         return { error: "上游地址不能为空。" };
       }
+      let customRequestHeaders = [];
+      if (reverseProxyRuleRequestHeaderEnabledCheckbox.checked) {
+        const requestHeaderResult = readReverseProxyCustomHeaders(reverseProxyRuleRequestHeaders, "自定义请求头");
+        if (requestHeaderResult.error) {
+          return { error: requestHeaderResult.error };
+        }
+        customRequestHeaders = requestHeaderResult.headers;
+      }
+      let customResponseHeaders = [];
+      if (reverseProxyRuleResponseHeaderEnabledCheckbox.checked) {
+        const responseHeaderResult = readReverseProxyCustomHeaders(reverseProxyRuleResponseHeaders, "自定义响应头");
+        if (responseHeaderResult.error) {
+          return { error: responseHeaderResult.error };
+        }
+        customResponseHeaders = responseHeaderResult.headers;
+      }
       return {
         payload: {
           subdomain,
@@ -12463,6 +12719,8 @@
           insecure_skip_verify: reverseProxyRuleInsecureSkipVerifyCheckbox.checked,
           upstream_http2: reverseProxyRuleUpstreamHTTP2Checkbox.checked,
           dns_sync: reverseProxyRuleDNSSyncCheckbox.checked,
+          custom_request_headers: customRequestHeaders,
+          custom_response_headers: customResponseHeaders,
           protection_rule_ids: [...reverseProxyRuleProtectionIDs],
         },
       };
@@ -15911,6 +16169,30 @@
       reverseProxyRuleProtectionIDs.push(id);
       renderReverseProxyRuleProtectionPicker();
     });
+    reverseProxyRuleRequestHeaderAddButton.addEventListener("click", () => {
+      appendReverseProxyCustomHeaderRow(
+        reverseProxyRuleRequestHeaders,
+        reverseProxyRuleRequestHeadersEmpty,
+        {},
+        true
+      );
+      setFormMessage(reverseProxyRuleFormMessage, "");
+    });
+    reverseProxyRuleResponseHeaderAddButton.addEventListener("click", () => {
+      appendReverseProxyCustomHeaderRow(
+        reverseProxyRuleResponseHeaders,
+        reverseProxyRuleResponseHeadersEmpty,
+        {},
+        true
+      );
+      setFormMessage(reverseProxyRuleFormMessage, "");
+    });
+    reverseProxyRuleRequestHeaderEnabledCheckbox.addEventListener("change", () => {
+      updateReverseProxyCustomHeaderVisibility(reverseProxyRuleRequestHeaderEnabledCheckbox, reverseProxyRuleRequestHeaderConfig);
+    });
+    reverseProxyRuleResponseHeaderEnabledCheckbox.addEventListener("change", () => {
+      updateReverseProxyCustomHeaderVisibility(reverseProxyRuleResponseHeaderEnabledCheckbox, reverseProxyRuleResponseHeaderConfig);
+    });
     reverseProxyCancelButton.addEventListener("click", closeReverseProxyDialog);
     reverseProxyCloseButton.addEventListener("click", closeReverseProxyDialog);
     reverseProxyDialog.addEventListener("click", (event) => {
@@ -15962,6 +16244,26 @@
     reverseProxyRuleDNSSyncCheckbox.addEventListener("change", () => {
       reverseProxyRuleDNSSyncTouched = true;
     });
+    const reverseProxyRequestHeaderHelp = [
+      "用于设置发往上游的自定义请求头，支持 Nginx 风格变量（$变量 或 ${变量}）；以下仅为常用变量示例，不代表全部。字面 $ 写为 \\$，Header 名称用下划线代替连字符，同名 Header 会覆盖客户端原值。",
+      "$host = www.example.com",
+      "$request_uri = /api/users?id=42",
+      "$remote_addr = 203.0.113.10",
+      "$http_user_agent = Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+      "$arg_page = 2",
+      "$proxy_add_x_forwarded_for = 198.51.100.7, 203.0.113.10"
+    ].join("\n");
+    const reverseProxyResponseHeaderHelp = [
+      "用于设置返回客户端的自定义响应头，支持 Nginx 风格变量；以下仅为常用变量示例，不代表全部。可复用请求变量并读取上游结果，同名 Header 会覆盖上游原响应头。",
+      "$status = 200",
+      "$upstream_status = 200",
+      "$upstream_addr = 127.0.0.1:8080",
+      "$upstream_http_content_type = application/json",
+      "$sent_http_cache_control = max-age=3600",
+      "$upstream_response_time = 0.023"
+    ].join("\n");
+    attachRecordDetailTooltip(reverseProxyRuleRequestHeaderHelpButton, "自定义请求头示例", reverseProxyRequestHeaderHelp, "header-variable-tooltip");
+    attachRecordDetailTooltip(reverseProxyRuleResponseHeaderHelpButton, "自定义响应头示例", reverseProxyResponseHeaderHelp, "header-variable-tooltip");
     attachCheckboxTooltip(reverseProxyRuleRewriteHostCheckbox.closest("label"), {
       title: "HOST重写",
       detail: "勾选：将客户端请求中的 Host 修改为上游地址；不勾选：保留客户端请求中的原始 Host。",

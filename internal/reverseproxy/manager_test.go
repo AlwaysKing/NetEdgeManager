@@ -1238,14 +1238,27 @@ func TestRuleCRUDPersistenceAndProtectionUsage(t *testing.T) {
 		t.Fatalf("Update(site) error = %v", err)
 	}
 	rule, err := manager.CreateRule(site.ID, RuleInput{
-		Subdomain:         "www",
-		Domains:           []string{"example.com"},
-		Upstream:          "http://127.0.0.1:8080",
-		DNSSync:           true,
+		Subdomain: "www",
+		Domains:   []string{"example.com"},
+		Upstream:  "http://127.0.0.1:8080",
+		DNSSync:   true,
+		CustomRequestHeaders: []CustomHeader{
+			{Name: "x-original-uri", Value: "$request_uri"},
+		},
+		CustomResponseHeaders: []CustomHeader{
+			{Name: "x-proxy-status", Value: "$status"},
+		},
 		ProtectionRuleIDs: []int{11},
 	})
 	if err != nil {
 		t.Fatalf("CreateRule() error = %v", err)
+	}
+	if len(rule.CustomRequestHeaders) != 1 ||
+		rule.CustomRequestHeaders[0].Name != "X-Original-Uri" ||
+		rule.CustomRequestHeaders[0].Value != "$request_uri" ||
+		len(rule.CustomResponseHeaders) != 1 ||
+		rule.CustomResponseHeaders[0].Name != "X-Proxy-Status" {
+		t.Fatalf("CreateRule() custom headers = %#v", rule.ProxyRule)
 	}
 	if reference, used := manager.ProtectionRuleInUse(10); !used || !strings.Contains(reference, "反向代理站点") {
 		t.Fatalf("ProtectionRuleInUse(10) = %q, %v", reference, used)
@@ -1266,6 +1279,12 @@ func TestRuleCRUDPersistenceAndProtectionUsage(t *testing.T) {
 		InsecureSkipVerify: pointerBool(true),
 		UpstreamHTTP2:      pointerBool(true),
 		DNSSync:            pointerBool(true),
+		CustomRequestHeaders: pointerCustomHeaders([]CustomHeader{
+			{Name: "x-request-uri", Value: "$request_uri"},
+		}),
+		CustomResponseHeaders: pointerCustomHeaders([]CustomHeader{
+			{Name: "x-proxy-status", Value: "$status"},
+		}),
 	}); err != nil {
 		t.Fatalf("UpdateRule() error = %v", err)
 	}
@@ -1278,6 +1297,10 @@ func TestRuleCRUDPersistenceAndProtectionUsage(t *testing.T) {
 		!views[0].InsecureSkipVerify ||
 		!views[0].UpstreamHTTP2 ||
 		!views[0].DNSSync ||
+		len(views[0].CustomRequestHeaders) != 1 ||
+		views[0].CustomRequestHeaders[0].Name != "X-Request-Uri" ||
+		len(views[0].CustomResponseHeaders) != 1 ||
+		views[0].CustomResponseHeaders[0].Name != "X-Proxy-Status" ||
 		views[0].Status != StatusDisabled {
 		t.Fatalf("ListRules() after update = %#v, %v", views, err)
 	}
@@ -1303,9 +1326,23 @@ func TestRuleCRUDPersistenceAndProtectionUsage(t *testing.T) {
 		!reopenedRules[0].InsecureSkipVerify ||
 		!reopenedRules[0].UpstreamHTTP2 ||
 		!reopenedRules[0].DNSSync ||
+		len(reopenedRules[0].CustomRequestHeaders) != 1 ||
+		reopenedRules[0].CustomRequestHeaders[0].Name != "X-Request-Uri" ||
+		len(reopenedRules[0].CustomResponseHeaders) != 1 ||
+		reopenedRules[0].CustomResponseHeaders[0].Name != "X-Proxy-Status" ||
 		len(reopenedRules[0].ProtectionRuleIDs) != 1 ||
 		reopenedRules[0].ProtectionRuleIDs[0] != 11 {
 		t.Fatalf("reopened rules = %#v, %v", reopenedRules, err)
+	}
+	if _, err := reopened.UpdateRule(site.ID, rule.ID, RulePatch{
+		CustomRequestHeaders:  pointerCustomHeaders([]CustomHeader{}),
+		CustomResponseHeaders: pointerCustomHeaders([]CustomHeader{}),
+	}); err != nil {
+		t.Fatalf("UpdateRule(clear headers) error = %v", err)
+	}
+	cleared, err := reopened.ListRules(site.ID)
+	if err != nil || len(cleared) != 1 || len(cleared[0].CustomRequestHeaders) != 0 || len(cleared[0].CustomResponseHeaders) != 0 {
+		t.Fatalf("cleared custom headers = %#v, %v", cleared, err)
 	}
 	if err := reopened.DeleteRule(site.ID, rule.ID); err != nil {
 		t.Fatalf("DeleteRule() error = %v", err)
@@ -2033,6 +2070,8 @@ func pointerString(value string) *string { return &value }
 func pointerBool(value bool) *bool { return &value }
 
 func pointerStrings(value []string) *[]string { return &value }
+
+func pointerCustomHeaders(value []CustomHeader) *[]CustomHeader { return &value }
 
 func itoa(value int) string {
 	return strconv.Itoa(value)

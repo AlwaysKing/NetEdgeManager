@@ -93,6 +93,12 @@ type DomainBinding struct {
 	CertificateID int    `json:"certificate_id,omitempty"`
 }
 
+// CustomHeader 描述一条自定义请求头或响应头。
+type CustomHeader struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
 // Site 描述一个 HTTP 反向代理站点。
 type Site struct {
 	ID                  int             `json:"id"`
@@ -151,49 +157,55 @@ type SiteView struct {
 
 // ProxyRule 描述站点下的一条子域名转发规则。
 type ProxyRule struct {
-	ID                 int       `json:"id"`
-	UID                string    `json:"uid,omitempty"`
-	SiteID             int       `json:"site_id"`
-	Subdomain          string    `json:"subdomain"`
-	Domains            []string  `json:"domains"`
-	Upstream           string    `json:"upstream"`
-	Disabled           bool      `json:"disabled"`
-	RewriteHost        bool      `json:"rewrite_host,omitempty"`
-	XForwarded         *bool     `json:"x_forwarded,omitempty"`
-	InsecureSkipVerify bool      `json:"insecure_skip_verify,omitempty"`
-	UpstreamHTTP2      bool      `json:"upstream_http2,omitempty"`
-	DNSSync            bool      `json:"dns_sync,omitempty"`
-	ProtectionRuleIDs  []int     `json:"protection_rule_ids,omitempty"`
-	CreatedAt          time.Time `json:"created_at"`
-	UpdatedAt          time.Time `json:"updated_at"`
+	ID                    int            `json:"id"`
+	UID                   string         `json:"uid,omitempty"`
+	SiteID                int            `json:"site_id"`
+	Subdomain             string         `json:"subdomain"`
+	Domains               []string       `json:"domains"`
+	Upstream              string         `json:"upstream"`
+	Disabled              bool           `json:"disabled"`
+	RewriteHost           bool           `json:"rewrite_host,omitempty"`
+	XForwarded            *bool          `json:"x_forwarded,omitempty"`
+	InsecureSkipVerify    bool           `json:"insecure_skip_verify,omitempty"`
+	UpstreamHTTP2         bool           `json:"upstream_http2,omitempty"`
+	DNSSync               bool           `json:"dns_sync,omitempty"`
+	CustomRequestHeaders  []CustomHeader `json:"custom_request_headers,omitempty"`
+	CustomResponseHeaders []CustomHeader `json:"custom_response_headers,omitempty"`
+	ProtectionRuleIDs     []int          `json:"protection_rule_ids,omitempty"`
+	CreatedAt             time.Time      `json:"created_at"`
+	UpdatedAt             time.Time      `json:"updated_at"`
 }
 
 // RuleInput 描述创建子域名规则时提交的字段。
 type RuleInput struct {
-	Subdomain          string   `json:"subdomain"`
-	Domains            []string `json:"domains"`
-	Upstream           string   `json:"upstream"`
-	Disabled           bool     `json:"disabled"`
-	RewriteHost        bool     `json:"rewrite_host,omitempty"`
-	XForwarded         *bool    `json:"x_forwarded,omitempty"`
-	InsecureSkipVerify bool     `json:"insecure_skip_verify,omitempty"`
-	UpstreamHTTP2      bool     `json:"upstream_http2,omitempty"`
-	DNSSync            bool     `json:"dns_sync,omitempty"`
-	ProtectionRuleIDs  []int    `json:"protection_rule_ids,omitempty"`
+	Subdomain             string         `json:"subdomain"`
+	Domains               []string       `json:"domains"`
+	Upstream              string         `json:"upstream"`
+	Disabled              bool           `json:"disabled"`
+	RewriteHost           bool           `json:"rewrite_host,omitempty"`
+	XForwarded            *bool          `json:"x_forwarded,omitempty"`
+	InsecureSkipVerify    bool           `json:"insecure_skip_verify,omitempty"`
+	UpstreamHTTP2         bool           `json:"upstream_http2,omitempty"`
+	DNSSync               bool           `json:"dns_sync,omitempty"`
+	CustomRequestHeaders  []CustomHeader `json:"custom_request_headers,omitempty"`
+	CustomResponseHeaders []CustomHeader `json:"custom_response_headers,omitempty"`
+	ProtectionRuleIDs     []int          `json:"protection_rule_ids,omitempty"`
 }
 
 // RulePatch 描述修改子域名规则时提交的字段。
 type RulePatch struct {
-	Subdomain          *string   `json:"subdomain"`
-	Domains            *[]string `json:"domains"`
-	Upstream           *string   `json:"upstream"`
-	Disabled           *bool     `json:"disabled"`
-	RewriteHost        *bool     `json:"rewrite_host"`
-	XForwarded         *bool     `json:"x_forwarded"`
-	InsecureSkipVerify *bool     `json:"insecure_skip_verify"`
-	UpstreamHTTP2      *bool     `json:"upstream_http2"`
-	DNSSync            *bool     `json:"dns_sync"`
-	ProtectionRuleIDs  *[]int    `json:"protection_rule_ids"`
+	Subdomain             *string         `json:"subdomain"`
+	Domains               *[]string       `json:"domains"`
+	Upstream              *string         `json:"upstream"`
+	Disabled              *bool           `json:"disabled"`
+	RewriteHost           *bool           `json:"rewrite_host"`
+	XForwarded            *bool           `json:"x_forwarded"`
+	InsecureSkipVerify    *bool           `json:"insecure_skip_verify"`
+	UpstreamHTTP2         *bool           `json:"upstream_http2"`
+	DNSSync               *bool           `json:"dns_sync"`
+	CustomRequestHeaders  *[]CustomHeader `json:"custom_request_headers"`
+	CustomResponseHeaders *[]CustomHeader `json:"custom_response_headers"`
+	ProtectionRuleIDs     *[]int          `json:"protection_rule_ids"`
 }
 
 // Empty 返回本次修改是否没有任何字段。
@@ -207,6 +219,8 @@ func (patch RulePatch) Empty() bool {
 		patch.InsecureSkipVerify == nil &&
 		patch.UpstreamHTTP2 == nil &&
 		patch.DNSSync == nil &&
+		patch.CustomRequestHeaders == nil &&
+		patch.CustomResponseHeaders == nil &&
 		patch.ProtectionRuleIDs == nil
 }
 

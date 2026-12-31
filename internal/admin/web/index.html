@@ -12155,13 +12155,6 @@
           http2Tag.textContent = "上游 HTTP/2";
           upstreamCell.append(http2Tag);
         }
-        const requestHeaderCount = Array.isArray(rule.custom_request_headers) ? rule.custom_request_headers.length : 0;
-        if (requestHeaderCount > 0) {
-          const requestHeaderTag = document.createElement("span");
-          requestHeaderTag.className = "proxy-protection-tag";
-          requestHeaderTag.textContent = `请求头 ${requestHeaderCount}`;
-          upstreamCell.append(requestHeaderTag);
-        }
         const responseHeaderCount = Array.isArray(rule.custom_response_headers) ? rule.custom_response_headers.length : 0;
         if (responseHeaderCount > 0) {
           const responseHeaderTag = document.createElement("span");

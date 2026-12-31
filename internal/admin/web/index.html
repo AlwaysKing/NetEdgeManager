@@ -6777,16 +6777,6 @@
       }
     }
 
-    document.addEventListener("pointerdown", (event) => {
-      if (!openDropdownInstance) {
-        return;
-      }
-      if (openDropdownInstance.element.contains(event.target) || dropdownMenu.contains(event.target)) {
-        return;
-      }
-      closeDropdown(false);
-    }, true);
-
     dropdownMenu.addEventListener("keydown", (event) => {
       const api = openDropdownInstance;
       if (!api) {
@@ -6831,9 +6821,6 @@
       case "Escape":
         event.preventDefault();
         closeDropdown(true);
-        break;
-      case "Tab":
-        closeDropdown(false);
         break;
       }
     });
@@ -8155,7 +8142,6 @@
       button.addEventListener("mouseenter", () => showRecentActivityTooltip(button, kind, ruleKey, siteID));
       button.addEventListener("mouseleave", hideProtectionTooltip);
       button.addEventListener("focus", () => showRecentActivityTooltip(button, kind, ruleKey, siteID));
-      button.addEventListener("blur", hideProtectionTooltip);
       button.addEventListener("click", () => {
         hideProtectionTooltip();
         openStatsRuleDialog(ruleKey, "规则统计");
@@ -9089,11 +9075,6 @@
           options.onApply(new Set(draft));
         }
         close();
-      };
-      dialog.onclick = (event) => {
-        if (event.target === dialog) {
-          close();
-        }
       };
       if (!dialog.open) {
         dialog.showModal();
@@ -10967,7 +10948,6 @@
       trigger.addEventListener("mouseenter", show);
       trigger.addEventListener("mouseleave", hideProtectionTooltip);
       trigger.addEventListener("focus", show);
-      trigger.addEventListener("blur", hideProtectionTooltip);
     }
 
     function certificateStatusTooltipTitle(certificate) {
@@ -10993,7 +10973,6 @@
       trigger.addEventListener("mouseenter", show);
       trigger.addEventListener("mouseleave", hideProtectionTooltip);
       trigger.addEventListener("focus", show);
-      trigger.addEventListener("blur", hideProtectionTooltip);
     }
 
     function attachCheckboxTooltip(label, content) {
@@ -11011,7 +10990,6 @@
       label.addEventListener("mouseenter", show);
       label.addEventListener("mouseleave", hideProtectionTooltip);
       checkbox.addEventListener("focus", show);
-      checkbox.addEventListener("blur", hideProtectionTooltip);
     }
 
     function attachProtectionTooltip(trigger, tooltipTitle, entries) {
@@ -11019,7 +10997,6 @@
       trigger.addEventListener("mouseenter", show);
       trigger.addEventListener("mouseleave", hideProtectionTooltip);
       trigger.addEventListener("focus", show);
-      trigger.addEventListener("blur", hideProtectionTooltip);
     }
 
     function rulePortSummary(rule) {
@@ -15520,11 +15497,6 @@
     refreshButton.addEventListener("click", () => loadRules());
     cancelButton.addEventListener("click", closeRuleDialog);
     closeDialogButton.addEventListener("click", closeRuleDialog);
-    ruleDialog.addEventListener("click", (event) => {
-      if (event.target === ruleDialog) {
-        closeRuleDialog();
-      }
-    });
     ruleDialog.addEventListener("cancel", (event) => {
       if (submittingRule) {
         event.preventDefault();
@@ -15541,11 +15513,6 @@
     });
     recordsTimeRangeCancelButton.addEventListener("click", cancelRecordsTimeRangeDialog);
     recordsTimeRangeCloseButton.addEventListener("click", cancelRecordsTimeRangeDialog);
-    recordsTimeRangeDialog.addEventListener("click", (event) => {
-      if (event.target === recordsTimeRangeDialog) {
-        cancelRecordsTimeRangeDialog();
-      }
-    });
     recordsTimeRangeDialog.addEventListener("cancel", (event) => {
       event.preventDefault();
       cancelRecordsTimeRangeDialog();
@@ -15639,11 +15606,6 @@
     });
     protectionCancelButton.addEventListener("click", closeProtectionDialog);
     protectionCloseButton.addEventListener("click", closeProtectionDialog);
-    protectionDialog.addEventListener("click", (event) => {
-      if (event.target === protectionDialog) {
-        closeProtectionDialog();
-      }
-    });
     protectionDialog.addEventListener("cancel", (event) => {
       if (submittingProtection) {
         event.preventDefault();
@@ -15902,11 +15864,6 @@
     accessAuthTestBarkButton.addEventListener("click", testAccessAuthBark);
     accessAuthSaveTTLButton.addEventListener("click", saveAccessAuthTokenTTL);
     accessAuthUserCloseButton.addEventListener("click", closeAccessAuthUserDialog);
-    accessAuthUserDialog.addEventListener("click", (event) => {
-      if (event.target === accessAuthUserDialog) {
-        closeAccessAuthUserDialog();
-      }
-    });
     accessAuthUserDialog.addEventListener("close", () => {
       if (openDropdownInstance && accessAuthUserDialog.contains(openDropdownInstance.element)) {
         closeDropdown(false);
@@ -16031,11 +15988,6 @@
         closeCertificateEmailDialog(null);
       }
     });
-    certificateEmailDialog.addEventListener("click", (event) => {
-      if (event.target === certificateEmailDialog && !submittingCertificateEmail) {
-        closeCertificateEmailDialog(null);
-      }
-    });
     certificateEmailDialog.addEventListener("cancel", (event) => {
       event.preventDefault();
       if (!submittingCertificateEmail) {
@@ -16048,11 +16000,6 @@
     confirmOkButton.addEventListener("click", () => closeConfirmDialog(true));
     confirmCancelButton.addEventListener("click", () => closeConfirmDialog(false));
     confirmCloseButton.addEventListener("click", () => closeConfirmDialog(false));
-    confirmDialog.addEventListener("click", (event) => {
-      if (event.target === confirmDialog) {
-        closeConfirmDialog(false);
-      }
-    });
     confirmDialog.addEventListener("cancel", (event) => {
       event.preventDefault();
       closeConfirmDialog(false);
@@ -16081,11 +16028,6 @@
     openBlacklistDialogButton.addEventListener("click", openBlacklistDialog);
     blacklistCancelButton.addEventListener("click", closeBlacklistDialog);
     blacklistCloseButton.addEventListener("click", closeBlacklistDialog);
-    blacklistDialog.addEventListener("click", (event) => {
-      if (event.target === blacklistDialog) {
-        closeBlacklistDialog();
-      }
-    });
     blacklistDialog.addEventListener("cancel", (event) => {
       if (submittingBlacklist) {
         event.preventDefault();
@@ -16195,11 +16137,6 @@
     });
     reverseProxyCancelButton.addEventListener("click", closeReverseProxyDialog);
     reverseProxyCloseButton.addEventListener("click", closeReverseProxyDialog);
-    reverseProxyDialog.addEventListener("click", (event) => {
-      if (event.target === reverseProxyDialog) {
-        closeReverseProxyDialog();
-      }
-    });
     reverseProxyDialog.addEventListener("cancel", (event) => {
       if (submittingReverseProxy) {
         event.preventDefault();
@@ -16218,11 +16155,6 @@
     reverseProxyForm.addEventListener("change", () => setFormMessage(reverseProxyFormMessage, ""));
     reverseProxyRuleCancelButton.addEventListener("click", closeReverseProxyRuleDialog);
     reverseProxyRuleCloseButton.addEventListener("click", closeReverseProxyRuleDialog);
-    reverseProxyRuleDialog.addEventListener("click", (event) => {
-      if (event.target === reverseProxyRuleDialog) {
-        closeReverseProxyRuleDialog();
-      }
-    });
     reverseProxyRuleDialog.addEventListener("cancel", (event) => {
       if (submittingReverseProxyRule) {
         event.preventDefault();
@@ -16284,11 +16216,6 @@
     addCertificateButton.addEventListener("click", () => openCertificateDialog());
     certificateCancelButton.addEventListener("click", closeCertificateDialog);
     certificateCloseButton.addEventListener("click", closeCertificateDialog);
-    certificateDialog.addEventListener("click", (event) => {
-      if (event.target === certificateDialog) {
-        closeCertificateDialog();
-      }
-    });
     certificateDialog.addEventListener("cancel", (event) => {
       if (submittingCertificate) {
         event.preventDefault();
@@ -16308,11 +16235,6 @@
     addDDNSProviderButton.addEventListener("click", () => openDDNSProviderDialog());
     ddnsProviderCancelButton.addEventListener("click", closeDDNSProviderDialog);
     ddnsProviderCloseButton.addEventListener("click", closeDDNSProviderDialog);
-    ddnsProviderDialog.addEventListener("click", (event) => {
-      if (event.target === ddnsProviderDialog) {
-        closeDDNSProviderDialog();
-      }
-    });
     ddnsProviderDialog.addEventListener("cancel", (event) => {
       if (submittingDDNSProvider) {
         event.preventDefault();
@@ -16330,11 +16252,6 @@
     ddnsProviderForm.addEventListener("input", () => setFormMessage(ddnsProviderFormMessage, ""));
     ddnsRecordCancelButton.addEventListener("click", closeDDNSRecordDialog);
     ddnsRecordCloseButton.addEventListener("click", closeDDNSRecordDialog);
-    ddnsRecordDialog.addEventListener("click", (event) => {
-      if (event.target === ddnsRecordDialog) {
-        closeDDNSRecordDialog();
-      }
-    });
     ddnsRecordDialog.addEventListener("cancel", (event) => {
       if (submittingDDNSRecord) {
         event.preventDefault();
@@ -16381,23 +16298,10 @@
     });
     refreshStatsButton.addEventListener("click", () => refreshStatsView());
     statsRuleDialogCloseButton.addEventListener("click", () => statsRuleDialog.close());
-    statsRuleDialog.addEventListener("click", (event) => {
-      if (event.target === statsRuleDialog) {
-        statsRuleDialog.close();
-      }
-    });
     statsRuleDialog.addEventListener("close", () => {
       hideProtectionTooltip();
     });
 
-    document.addEventListener("pointerdown", (event) => {
-      if (openReverseProxySiteMenuState && !openReverseProxySiteMenuState.card.contains(event.target)) {
-        closeReverseProxySiteMenu(false);
-      }
-      if (openDDNSProviderMenuState && !openDDNSProviderMenuState.card.contains(event.target)) {
-        closeDDNSProviderMenu(false);
-      }
-    }, true);
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && openReverseProxySiteMenuState) {
         event.preventDefault();

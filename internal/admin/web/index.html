@@ -645,8 +645,36 @@
       margin-bottom: 14px;
     }
 
-    .records-filter-bar > label {
+    .records-filter-bar > label,
+    .records-search-field {
       min-width: 0;
+    }
+
+    .records-search-field {
+      display: grid;
+      gap: 7px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .records-search-control {
+      display: flex;
+      min-width: 0;
+    }
+
+    .records-search-control input {
+      min-width: 0;
+      border-top-right-radius: 0;
+      border-bottom-right-radius: 0;
+    }
+
+    .records-search-control button {
+      flex: none;
+      height: 42px;
+      padding: 0 14px;
+      margin-left: -1px;
+      border-top-left-radius: 0;
+      border-bottom-left-radius: 0;
     }
 
     .records-filter-bar > button {
@@ -4764,10 +4792,13 @@
               </div>
             </div>
             <div class="records-filter-bar">
-              <label class="records-search-field">
-                搜索
-                <input id="records-search-input" type="search" placeholder="规则、IP、目标、协议、类型、结果…" autocomplete="off">
-              </label>
+              <div class="records-search-field">
+                <label for="records-search-input">搜索</label>
+                <div class="records-search-control">
+                  <input id="records-search-input" type="search" placeholder="规则、IP、目标、协议、类型、结果…" autocomplete="off">
+                  <button id="records-search-button" class="secondary" type="button" aria-label="按关键字过滤转发记录">过滤</button>
+                </div>
+              </div>
               <label>
                 时间
                 <div id="records-time-filter"></div>
@@ -5913,6 +5944,7 @@
     const refreshRecordsButton = document.querySelector("#refresh-records-button");
     const clearRecordsButton = document.querySelector("#clear-records-button");
     const recordsSearchInput = document.querySelector("#records-search-input");
+    const recordsSearchButton = document.querySelector("#records-search-button");
     const recordsTimeFilterMount = document.querySelector("#records-time-filter");
     const recordsKindFilterMount = document.querySelector("#records-kind-filter");
     const recordsResultFilterMount = document.querySelector("#records-result-filter");
@@ -6330,7 +6362,7 @@
     let recordsTotal = 0;
     let recordsAllTotal = 0;
     let recordsRequestSerial = 0;
-    let recordsSearchTimer = 0;
+    let recordsAppliedKeyword = "";
     let recordsCustomTimeRange = null;
     let lastRecordsTimeFilterValue = "";
     let currentProtectionRules = [];
@@ -12828,6 +12860,26 @@
       }
     }
 
+    function setRecordsLoading(loading) {
+      refreshRecordsButton.disabled = loading;
+      refreshRecordsButton.querySelector("span").textContent = loading ? "加载中…" : "刷新";
+      if (loading) {
+        recordList.setAttribute("aria-busy", "true");
+      } else {
+        recordList.removeAttribute("aria-busy");
+      }
+    }
+
+    function renderRecordsStatusRow(message) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 10;
+      cell.className = "empty";
+      cell.textContent = message;
+      row.append(cell);
+      recordList.replaceChildren(row);
+    }
+
     function renderRecords() {
       hideProtectionTooltip();
       const records = currentRecords;
@@ -12836,7 +12888,7 @@
       const pageSize = Math.max(1, Number(recordPageSizeDropdown.value) || 10);
       const totalPages = Math.ceil(total / pageSize);
       const hasFilters = Boolean(
-        recordsSearchInput.value.trim() ||
+        recordsAppliedKeyword ||
         recordTimeFilter.value ||
         recordKindFilter.value ||
         recordResultFilter.value ||
@@ -12855,18 +12907,12 @@
       recordsPrevPageButton.disabled = totalPages === 0 || recordsPage <= 1;
       recordsNextPageButton.disabled = totalPages === 0 || recordsPage >= totalPages;
 
-      recordList.replaceChildren();
       if (records.length === 0) {
-        const row = document.createElement("tr");
-        const cell = document.createElement("td");
-        cell.colSpan = 10;
-        cell.className = "empty";
-        cell.textContent = allTotal === 0 ? "暂无转发记录。" : "没有符合条件的转发记录。";
-        row.append(cell);
-        recordList.append(row);
+        renderRecordsStatusRow(allTotal === 0 ? "暂无转发记录。" : "没有符合条件的转发记录。");
         return;
       }
 
+      recordList.replaceChildren();
       for (const record of records) {
         const row = document.createElement("tr");
         const kindMeta = RECORD_KIND_META[record.kind] || RECORD_KIND_META.forward;
@@ -12923,12 +12969,15 @@
 
     async function loadRecords() {
       const requestSerial = ++recordsRequestSerial;
-      refreshRecordsButton.disabled = true;
+      setRecordsLoading(true);
+      if (currentRecords.length === 0) {
+        renderRecordsStatusRow("正在加载转发记录…");
+      }
       const params = new URLSearchParams({
         page: String(recordsPage),
         page_size: String(Math.max(1, Number(recordPageSizeDropdown.value) || 10)),
       });
-      const keyword = recordsSearchInput.value.trim();
+      const keyword = recordsAppliedKeyword;
       if (keyword) {
         params.set("keyword", keyword);
       }
@@ -12965,12 +13014,15 @@
         if (requestSerial !== recordsRequestSerial) {
           return;
         }
+        if (currentRecords.length === 0) {
+          renderRecordsStatusRow("加载失败，请重试");
+        }
         if (activeView === "records") {
           showToast(`加载转发记录失败：${error.message}`, "error");
         }
       } finally {
         if (requestSerial === recordsRequestSerial) {
-          refreshRecordsButton.disabled = false;
+          setRecordsLoading(false);
         }
       }
     }
@@ -15545,16 +15597,14 @@
     });
 
     refreshRecordsButton.addEventListener("click", () => loadRecords());
-    recordsSearchInput.addEventListener("input", () => {
-      window.clearTimeout(recordsSearchTimer);
-      recordsSearchTimer = window.setTimeout(() => {
-        recordsPage = 1;
-        loadRecords();
-      }, 250);
+    recordsSearchButton.addEventListener("click", () => {
+      recordsAppliedKeyword = recordsSearchInput.value.trim();
+      recordsPage = 1;
+      loadRecords();
     });
     resetRecordsFiltersButton.addEventListener("click", () => {
-      window.clearTimeout(recordsSearchTimer);
       recordsSearchInput.value = "";
+      recordsAppliedKeyword = "";
       recordsCustomTimeRange = null;
       lastRecordsTimeFilterValue = "";
       setRecordTimeFilterOptions("");
@@ -16294,9 +16344,9 @@
       }
       statsState.range = nextRange;
       writeViewHistory("stats", "replace");
-      refreshStatsView();
+      refreshStatsView({ quiet: true });
     });
-    refreshStatsButton.addEventListener("click", () => refreshStatsView());
+    refreshStatsButton.addEventListener("click", () => refreshStatsView({ quiet: true }));
     statsRuleDialogCloseButton.addEventListener("click", () => statsRuleDialog.close());
     statsRuleDialog.addEventListener("close", () => {
       hideProtectionTooltip();

@@ -660,6 +660,7 @@
     .records-search-control {
       display: flex;
       min-width: 0;
+      border-radius: 10px;
     }
 
     .records-search-control input {
@@ -675,6 +676,28 @@
       margin-left: -1px;
       border-top-left-radius: 0;
       border-bottom-left-radius: 0;
+    }
+
+    .records-search-control:focus-within {
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    .records-search-control:focus-within input,
+    .records-search-control:focus-within button {
+      border-color: var(--primary);
+      outline: none;
+      box-shadow: none;
+    }
+
+    .records-search-control:focus-within button:hover:not(:disabled),
+    .records-search-control:focus-within button:active:not(:disabled) {
+      border-color: var(--primary);
+    }
+
+    .records-search-control button:hover:not(:disabled),
+    .records-search-control button:active:not(:disabled) {
+      box-shadow: none;
+      transform: none;
     }
 
     .records-filter-bar > button {
@@ -744,6 +767,45 @@
       display: inline-block;
       min-width: 86px;
       font-variant-numeric: tabular-nums;
+    }
+
+    .records-table-frame {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .records-table-frame > .table-wrap,
+    .records-loading-overlay {
+      grid-area: 1 / 1;
+    }
+
+    .records-loading-overlay {
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 140px;
+      border-radius: 10px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.88);
+      font-size: 13px;
+    }
+
+    .records-loading-spinner {
+      width: 24px;
+      height: 24px;
+      flex: none;
+      border: 3px solid #dbeafe;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: records-loading-spin 0.7s linear infinite;
+    }
+
+    @keyframes records-loading-spin {
+      to {
+        transform: rotate(360deg);
+      }
     }
 
     .table-wrap {
@@ -1380,6 +1442,36 @@
       gap: 16px;
     }
 
+    .stats-panel-loading-overlay {
+      position: absolute;
+      z-index: 10;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      border-radius: inherit;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.84);
+      font-size: 13px;
+    }
+
+    .stats-panel-loading-spinner {
+      width: 24px;
+      height: 24px;
+      flex: none;
+      border: 3px solid #dbeafe;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: stats-panel-loading-spin 0.7s linear infinite;
+    }
+
+    @keyframes stats-panel-loading-spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
     .stats-range-bar {
       display: flex;
       flex-wrap: wrap;
@@ -1459,6 +1551,7 @@
 
     .stats-overview-block {
       display: grid;
+      position: relative;
       grid-column: 1 / -1;
       gap: 14px;
       padding: 18px;
@@ -1754,6 +1847,7 @@
 
     .stats-kpi-grid {
       display: grid;
+      position: relative;
       grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
       gap: 10px;
     }
@@ -1801,6 +1895,7 @@
 
     .stats-panel {
       display: grid;
+      position: relative;
       gap: 10px;
       min-width: 0;
       padding: 16px;
@@ -4796,7 +4891,7 @@
                 <label for="records-search-input">搜索</label>
                 <div class="records-search-control">
                   <input id="records-search-input" type="search" placeholder="规则、IP、目标、协议、类型、结果…" autocomplete="off">
-                  <button id="records-search-button" class="secondary" type="button" aria-label="按关键字过滤转发记录">过滤</button>
+                  <button id="records-search-button" class="primary" type="button" aria-label="按关键字过滤转发记录">过滤</button>
                 </div>
               </div>
               <label>
@@ -4817,8 +4912,9 @@
               </label>
               <button id="reset-records-filters-button" class="secondary" type="button" disabled>重置</button>
             </div>
-            <div class="table-wrap">
-              <table class="records-table">
+            <div class="records-table-frame">
+              <div class="table-wrap">
+                <table class="records-table">
                 <colgroup>
                   <col style="width: 160px">
                   <col style="width: 80px">
@@ -4846,7 +4942,12 @@
                   </tr>
                 </thead>
                 <tbody id="record-list"></tbody>
-              </table>
+                </table>
+              </div>
+              <div id="records-loading-overlay" class="records-loading-overlay" role="status" aria-live="polite" hidden>
+                <span class="records-loading-spinner" aria-hidden="true"></span>
+                <span>正在加载转发记录…</span>
+              </div>
             </div>
             <div class="records-pagination">
               <div class="records-page-size">
@@ -5941,6 +6042,7 @@
 
     const recordList = document.querySelector("#record-list");
     const recordCount = document.querySelector("#record-count");
+    const recordsLoadingOverlay = document.querySelector("#records-loading-overlay");
     const refreshRecordsButton = document.querySelector("#refresh-records-button");
     const clearRecordsButton = document.querySelector("#clear-records-button");
     const recordsSearchInput = document.querySelector("#records-search-input");
@@ -8730,6 +8832,33 @@
       });
     }
 
+    function setStatsPanelsLoading(loading) {
+      const panels = statsContent.querySelectorAll(".stats-overview-block, .stats-panel, .stats-kpi-grid");
+      for (const panel of panels) {
+        const nestedPanel = panel.classList.contains("stats-panel") || panel.classList.contains("stats-kpi-grid");
+        if (nestedPanel && panel.closest(".stats-overview-block")) {
+          continue;
+        }
+        if (!loading) {
+          panel.removeAttribute("aria-busy");
+          panel.querySelectorAll(".stats-panel-loading-overlay").forEach((overlay) => overlay.remove());
+          continue;
+        }
+        panel.setAttribute("aria-busy", "true");
+        if (panel.querySelector(".stats-panel-loading-overlay")) {
+          continue;
+        }
+        const overlay = createStatsElement("div", "stats-panel-loading-overlay");
+        overlay.setAttribute("role", "status");
+        overlay.setAttribute("aria-label", "正在加载统计");
+        overlay.append(
+          createStatsElement("span", "stats-panel-loading-spinner"),
+          createStatsElement("span", "", "加载中…")
+        );
+        panel.append(overlay);
+      }
+    }
+
     function statsRangeQuery() {
       return `range=${encodeURIComponent(statsState.range)}`;
     }
@@ -10174,11 +10303,14 @@
 
     async function refreshStatsView(options = {}) {
       const quiet = Boolean(options.quiet);
+      const showLoading = options.loading !== false;
       updateStatsRangeButtons();
       const serial = ++statsState.requestSerial;
       if (!quiet) {
         disposeStatsCharts(statsContent);
         statsContent.replaceChildren(createStatsErrorPlaceholder("正在加载统计…"));
+      } else if (showLoading) {
+        setStatsPanelsLoading(true);
       }
       const largeChartIndexes = quiet ? captureStatsLargeChartState() : new Set();
       const scrollY = quiet ? window.scrollY : 0;
@@ -10204,15 +10336,18 @@
           }
         }
       } finally {
-        if (serial === statsState.requestSerial && activeView === "stats") {
-          if (succeeded) {
-            restoreStatsLargeChartState(largeChartIndexes);
-            if (quiet) {
-              window.scrollTo(0, scrollY);
+        if (serial === statsState.requestSerial) {
+          setStatsPanelsLoading(false);
+          if (activeView === "stats") {
+            if (succeeded) {
+              restoreStatsLargeChartState(largeChartIndexes);
+              if (quiet) {
+                window.scrollTo(0, scrollY);
+              }
+              statsLiveStatus.textContent = `每 15 秒自动刷新 · 更新于 ${formatStatsClock(Math.floor(Date.now() / 1000))}`;
+            } else {
+              statsLiveStatus.textContent = "自动刷新失败，稍后重试";
             }
-            statsLiveStatus.textContent = `每 15 秒自动刷新 · 更新于 ${formatStatsClock(Math.floor(Date.now() / 1000))}`;
-          } else {
-            statsLiveStatus.textContent = "自动刷新失败，稍后重试";
           }
         }
       }
@@ -10231,7 +10366,7 @@
       }
       statsLiveRefreshInFlight = true;
       try {
-        await refreshStatsView({ quiet: true });
+        await refreshStatsView({ quiet: true, loading: false });
       } finally {
         statsLiveRefreshInFlight = false;
       }
@@ -12863,6 +12998,7 @@
     function setRecordsLoading(loading) {
       refreshRecordsButton.disabled = loading;
       refreshRecordsButton.querySelector("span").textContent = loading ? "加载中…" : "刷新";
+      recordsLoadingOverlay.hidden = !loading;
       if (loading) {
         recordList.setAttribute("aria-busy", "true");
       } else {
@@ -12970,9 +13106,6 @@
     async function loadRecords() {
       const requestSerial = ++recordsRequestSerial;
       setRecordsLoading(true);
-      if (currentRecords.length === 0) {
-        renderRecordsStatusRow("正在加载转发记录…");
-      }
       const params = new URLSearchParams({
         page: String(recordsPage),
         page_size: String(Math.max(1, Number(recordPageSizeDropdown.value) || 10)),
